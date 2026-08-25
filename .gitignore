@@ -1,0 +1,9 @@
+/build/
+/build-*/
+/results/
+*.log
+*.out
+*.swp
+.DS_Store
+.idea/
+.vscode/
