@@ -23,12 +23,15 @@ SPARSE_INTERSECTION="${SPARSE_INTERSECTION:-8}"
 SPARSE_POLY_DEGREE="${SPARSE_POLY_DEGREE:-16384}"
 SPARSE_SOURCE_BITLEN="${SPARSE_SOURCE_BITLEN:-48}"
 SPARSE_EPSILON="${SPARSE_EPSILON:-0.2}"
+SPARSE_HAMMING_WEIGHT="${SPARSE_HAMMING_WEIGHT:-2}"
+SPARSE_PUBLIC_SEED_FILE="${SPARSE_PUBLIC_SEED_FILE:-}"
 
 usage() {
     printf 'Usage: %s {dense|packed|sparse|all}\n' "$0" >&2
 }
 
-for value_name in THREADS BASE_PORT REPETITIONS TIMEOUT_SECONDS; do
+for value_name in THREADS BASE_PORT REPETITIONS TIMEOUT_SECONDS \
+    SPARSE_HAMMING_WEIGHT; do
     value="${!value_name}"
     if [[ ! "${value}" =~ ^[1-9][0-9]*$ ]]; then
         printf 'error: %s must be a positive integer\n' "${value_name}" >&2
@@ -167,12 +170,20 @@ run_packed() {
 }
 
 run_sparse() {
+    local -a sparse_args=(
+        -j "${THREADS}" -s "${SPARSE_SERVER_ELEMENTS}"
+        -c "${SPARSE_CLIENT_ELEMENTS}" -n "${SPARSE_INTERSECTION}"
+        -e "${SPARSE_EPSILON}" -p "${SPARSE_POLY_DEGREE}"
+        -h 2 -w "${SPARSE_HAMMING_WEIGHT}"
+        --source-bitlen "${SPARSE_SOURCE_BITLEN}"
+    )
+    if [[ -n "${SPARSE_PUBLIC_SEED_FILE}" ]]; then
+        sparse_args+=(--sparse-public-seed-file
+                     "${SPARSE_PUBLIC_SEED_FILE}")
+    fi
     run_pair "SparsePSI" "${BUILD_DIR}/DensePSI_sparse" \
         "${SPARSE_INTERSECTION}" "${NEXT_PORT}" \
-        -j "${THREADS}" -s "${SPARSE_SERVER_ELEMENTS}" \
-        -c "${SPARSE_CLIENT_ELEMENTS}" -n "${SPARSE_INTERSECTION}" \
-        -e "${SPARSE_EPSILON}" -p "${SPARSE_POLY_DEGREE}" \
-        -h 2 -w 4 --source-bitlen "${SPARSE_SOURCE_BITLEN}"
+        "${sparse_args[@]}"
     NEXT_PORT=$((NEXT_PORT + 2))
 }
 

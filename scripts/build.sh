@@ -44,10 +44,11 @@ done
 
 cmake -S "${ROOT_DIR}" -B "${BUILD_DIR}" \
     -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_TESTING=ON \
     -DPSI_ENABLE_NATIVE_OPTIMIZATIONS="${PSI_NATIVE}" \
     -DFETCHCONTENT_FULLY_DISCONNECTED=ON
 
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}" \
-    --target DensePSI DensePSI+ DensePSI_sparse
+    --target DensePSI DensePSI+ DensePSI_sparse SparseProtocolTests
 
 printf '\nBuilt artifact binaries in %s\n' "${BUILD_DIR}"

@@ -22,16 +22,18 @@ struct server_ctx {
 #if PSI_MODE_2PARTY
     std::vector<std::vector<uint16_t>> table;
 #elif PSI_MODE_SPARSE
-    std::vector<std::vector<uint32_t>> table;
+    std::vector<std::vector<uint64_t>> table;
 #else
     std::vector<std::vector<bool>> table;
 #endif
+    seal::RelinKeys relin_keys;
+    bool has_relin_keys = false;
 };
 
 #if PSI_MODE_SPARSE
 server_ctx prepare_server(const psi_params &params,
                           const std::span<uint32_t> &elements,
-                          const std::span<uint32_t> &fingerprints) {
+                          const std::span<uint64_t> &fingerprints) {
     auto simple_hash_table = simple_hash(params.hs, elements, fingerprints);
 
     return {.table = simple_hash_table};
@@ -66,6 +68,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 #if PSI_MODE_2PARTY
                                     , const std::vector<uint16_t> &server_mask_share_a
 #endif
+                                    , bool receive_relin_keys = true
                                     ) {
 #if PSI_MODE_2PARTY
     if (server_mask_share_a.size() != params.nbins)
@@ -73,7 +76,14 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 #endif
     seal::Evaluator evaluator(params.context);
     seal::BatchEncoder encoder(params.context);
-    seal::RelinKeys relin_keys;
+    if (receive_relin_keys) {
+        server.relin_keys.load(params.context, stream);
+        server.has_relin_keys = true;
+    } else if (!server.has_relin_keys) {
+        throw std::runtime_error(
+            "sparse session did not cache relinearization keys");
+    }
+    const seal::RelinKeys &relin_keys = server.relin_keys;
 
     // compute ct_1 and ct_2
     std::vector<seal::Ciphertext> one_hot_cipher1(params.row_size);
@@ -90,7 +100,6 @@ psi_response_ctx server_compute_psi(server_ctx &server,
     std::vector<seal::Ciphertext> row_ct, col_ct;
 
     // unpack
-    relin_keys.load(params.context, stream);
     for (size_t i = 0; i < params.encoding_size; ++i)
         row_prev[i].load(params.context, stream);
     for (size_t i = 0; i < params.encoding_size; ++i)
@@ -154,7 +163,6 @@ psi_response_ctx server_compute_psi(server_ctx &server,
     std::vector<seal::Ciphertext> col_ct(params.encoding_size);
 
     // unpack
-    relin_keys.load(params.context, stream);
     for (size_t i = 0; i < params.encoding_size; ++i)
         row_ct[i].load(params.context, stream);
     for (size_t i = 0; i < params.encoding_size; ++i)
@@ -246,12 +254,13 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 
 #if PSI_MODE_SPARSE
     // result_ct = (fp - x) * r
-    std::mt19937 rng(42);
-    std::uniform_int_distribution<uint32_t> dist(1, UINT32_MAX);
-    std::vector<uint64_t> random_vec(params.nbins);
-    for (size_t i = 0; i < params.nbins; ++i) {
-        random_vec[i] = dist(rng);
-    }
+    const uint64_t plain_modulus = params.context.first_context_data()
+                                       ->parms()
+                                       .plain_modulus()
+                                       .value();
+    sparse_csprng rng;
+    std::vector<uint64_t> random_vec =
+        generate_nonzero_sparse_masks(params.nbins, plain_modulus, rng);
     seal::Plaintext random_pt;
     encoder.encode(random_vec, random_pt);
     evaluator.mod_switch_to_inplace(fp, result_ct.parms_id());

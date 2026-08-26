@@ -1,6 +1,7 @@
 #pragma once
 
 #include <iostream>
+#include <stdexcept>
 #include <unordered_map>
 #include <vector>
 
@@ -70,6 +71,14 @@ std::vector<int> choose_ciphertext_modulus(uint32_t hamming_weight,
             return {58, 36, 36, 36, 36, 36, 48};
         }
     } else {
+#if PSI_MODE_SPARSE
+        if (poly_modulus_degree == 16384) {
+            // 438 bits is SEAL's 128-bit-security limit at degree 16384.
+            // SparsePSI needs the full budget after moving its batching
+            // plaintext from 32 to 57 bits.
+            return {60, 53, 53, 53, 53, 53, 53, 60};
+        }
+#endif
         // very brute force
         return {
             60,     // head
@@ -107,8 +116,13 @@ psi_params create_psi_params(create_psi_params_arg arg) {
     params.set_coeff_modulus(seal::CoeffModulus::Create(arg.poly_modulus_degree,
                                                         ciphertext_modulus));
 #if PSI_MODE_SPARSE
-    params.set_plain_modulus(
-        seal::PlainModulus::Batching(arg.poly_modulus_degree, 32));
+    seal::Modulus plain_modulus = seal::PlainModulus::Batching(
+        arg.poly_modulus_degree, kSparsePlainModulusBits);
+    if (plain_modulus.value() <= kSparseFingerprintPrime) {
+        throw std::runtime_error(
+            "57-bit batching modulus does not contain fingerprint range");
+    }
+    params.set_plain_modulus(plain_modulus);
 #else
     params.set_plain_modulus((1 << 16) + 1);
 #endif
@@ -146,6 +160,12 @@ void print_psi_params(const psi_params params) {
     std::cout << "client_neles:   " << params.client_neles << std::endl;
 #if PSI_MODE_SPARSE
     std::cout << "epsilon:        " << params.epsilon << std::endl;
+    const uint64_t plain_modulus = params.context.first_context_data()
+                                       ->parms()
+                                       .plain_modulus()
+                                       .value();
+    std::cout << "plain modulus:  " << plain_modulus << " ("
+              << std::bit_width(plain_modulus) << " bits)" << std::endl;
 #endif
     std::cout << "row/col size:   " << params.row_size << " x "
               << params.col_size << std::endl;
@@ -176,6 +196,9 @@ struct psi_analysis {
     size_t req_relin_size;
     size_t req_cts_size;
     size_t res_ct_size;
+    size_t public_seed_size;
+    size_t wire_request_size;
+    size_t wire_response_size;
     uint64_t server_setup_sent;
     uint64_t server_online_sent;
     uint64_t server_setup_time;

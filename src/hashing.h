@@ -1,15 +1,18 @@
 #pragma once
 
-#include "chacha20.h"
 #include "defines.h"
+#if PSI_MODE_SPARSE
+#include "sparse_protocol.h"
+#endif
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <iostream>
-#include <list>
+#include <limits>
+#include <queue>
 #include <random>
+#include <stdexcept>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 struct hash_state {
@@ -20,6 +23,10 @@ struct hash_state {
     size_t nbins;
     size_t maxbinsize;
     std::vector<std::vector<uint32_t>> htable;
+#if PSI_MODE_SPARSE
+    uint32_t permutation_bucket_count = 0;
+    std::vector<uint16_t> downstream_permutations;
+#endif
 
     uint32_t xh_mask;
     uint32_t xl_mask;
@@ -57,11 +64,10 @@ hash_state create_hash_state(size_t nhashfuns, size_t inbitlen,
     // last bit of address is hash number
     assert(inbitlen == addrbitlen + outbitlen - nhashbit);
 
+#if !PSI_MODE_SPARSE
     hs.htable = std::vector<std::vector<uint32_t>>(
         hs.nhashfuns, std::vector<uint32_t>(1 << outbitlen, 0));
-
-    // the magic number can avoid collision
-    std::mt19937 rng(19260817);
+    std::mt19937 rng(UINT32_C(19260817));
     // last bit of address is preserved
     std::uniform_int_distribution<uint16_t> dist(
         0, (1 << (addrbitlen - nhashbit)) - 1);
@@ -72,6 +78,7 @@ hash_state create_hash_state(size_t nhashfuns, size_t inbitlen,
             hs.htable[i][j] = dist(rng);
         }
     }
+#endif
 
     assert(inbitlen > 0 && inbitlen <= 32);
     assert(outbitlen <= inbitlen);
@@ -83,6 +90,23 @@ hash_state create_hash_state(size_t nhashfuns, size_t inbitlen,
     return hs;
 }
 
+#if PSI_MODE_SPARSE
+void install_sparse_downstream_permutations(
+    hash_state &hs, sparse_downstream_permutations permutations) {
+    validate_sparse_downstream_permutations(permutations);
+    const size_t expected_length = size_t{1} << hs.outbitlen;
+    const size_t expected_bucket_count = hs.nbins / hs.nhashfuns;
+    if (hs.nhashfuns != kSparseDownstreamChoices ||
+        permutations.table_length != expected_length ||
+        permutations.bucket_count != expected_bucket_count) {
+        throw std::invalid_argument(
+            "sparse public permutations do not match hash geometry");
+    }
+    hs.permutation_bucket_count = permutations.bucket_count;
+    hs.downstream_permutations = std::move(permutations.forward);
+}
+#endif
+
 void hash(const hash_state &hs, const uint32_t &element, uint32_t &address,
           uint32_t &value, const uint32_t &nhashfun) {
     // check if element overflows
@@ -92,7 +116,20 @@ void hash(const hash_state &hs, const uint32_t &element, uint32_t &address,
     uint32_t xh = (element & hs.xh_mask) >> hs.outbitlen;
     uint32_t xl = element & hs.xl_mask;
 
+#if PSI_MODE_SPARSE
+    if (nhashfun >= kSparseDownstreamChoices ||
+        hs.permutation_bucket_count == 0) {
+        throw std::logic_error("sparse downstream permutations not installed");
+    }
+    const size_t table_length = size_t{1} << hs.outbitlen;
+    const size_t offset =
+        (static_cast<size_t>(nhashfun) * table_length + xl) *
+        hs.permutation_bucket_count;
+    address =
+        hs.downstream_permutations.at(offset + xh) * hs.nhashfuns + nhashfun;
+#else
     address = (xh ^ hs.htable[nhashfun][xl]) * hs.nhashfuns + nhashfun;
+#endif
     value = xl;
 }
 
@@ -100,157 +137,173 @@ uint32_t hash_inverse(const hash_state &hs, const uint32_t &address,
                       const uint32_t &value) {
     uint32_t nhashfun = address % hs.nhashfuns;
     uint32_t xl = value;
+#if PSI_MODE_SPARSE
+    if (nhashfun >= kSparseDownstreamChoices ||
+        hs.permutation_bucket_count == 0) {
+        throw std::logic_error("sparse downstream permutations not installed");
+    }
+    const uint32_t image = address / hs.nhashfuns;
+    const size_t table_length = size_t{1} << hs.outbitlen;
+    const size_t offset =
+        (static_cast<size_t>(nhashfun) * table_length + xl) *
+        hs.permutation_bucket_count;
+    uint32_t xh = 0;
+    while (xh < hs.permutation_bucket_count &&
+           hs.downstream_permutations.at(offset + xh) != image) {
+        ++xh;
+    }
+    if (xh == hs.permutation_bucket_count)
+        throw std::logic_error("invalid sparse permutation image");
+#else
     uint32_t xh = (address / hs.nhashfuns) ^ hs.htable[nhashfun][xl];
+#endif
     return (xh << hs.outbitlen) | xl;
 }
 
-const uint32_t K = 3;
-const uint64_t KEY_HASH[] = {16994236032191730577ULL, 16994236032111730578ULL,
-                             16994236023191730579ULL};
-const uint64_t KEY_FP = 16994236032191730511ULL;
+#if PSI_MODE_SPARSE
 
-// 定义存储条目
-struct CuckooEntry {
-    uint64_t original_val;
-    uint32_t fingerprint;
+struct universe_compression_result {
+    std::vector<uint32_t> hashes;
+    std::vector<uint64_t> fingerprints;
+    size_t max_augmenting_search;
 };
 
-std::pair<std::vector<uint32_t>, std::vector<uint32_t>>
-universe_compress(const std::vector<uint64_t> &elements, const uint32_t &mask) {
-    const int MAX_ITER = 512;
+universe_compression_result universe_compress(
+    const std::vector<uint64_t> &elements, const uint32_t &mask,
+    const sparse_public_seed &public_seed) {
+    std::vector<std::array<uint32_t, kSparseCompressionChoices>> locations(
+        elements.size());
+#pragma omp parallel for schedule(static)
+    for (size_t item = 0; item < elements.size(); ++item) {
+        locations[item] =
+            sparse_location_hashes(elements[item],
+                                   public_seed.location_hash_seed);
+        for (uint32_t &location : locations[item])
+            location &= mask;
+    }
 
-    // table 存储：hash_val -> {原始值, 指纹}
-    // 使用 unordered_map 模拟离散的插槽，处理大范围 mask 时的稀疏分布
-    std::unordered_map<uint32_t, CuckooEntry> table;
+    const uint64_t unassigned = std::numeric_limits<uint64_t>::max();
+    std::unordered_map<uint32_t, size_t> occupant;
+    occupant.reserve(elements.size());
+    std::vector<uint64_t> assignment(elements.size(), unassigned);
+    std::vector<uint32_t> seen_item(elements.size(), 0);
+    uint32_t search_id = 0;
+    size_t max_augmenting_search = 0;
 
-    std::mt19937 rng(19260817);
-    std::uniform_int_distribution<uint32_t> dist(0, K - 1);
-
-    for (const uint64_t x : elements) {
-        uint64_t curr_x = x;
-        uint32_t curr_fp = chacha20_fingerprint(x, KEY_FP);
-        bool success = false;
-
-        for (int t = 0; t < MAX_ITER; ++t) {
-            std::vector<uint32_t> hs(K);
-
-            for (uint32_t k = 0; k < K; ++k) {
-                hs[k] = chacha20_fingerprint(curr_x, KEY_HASH[k]) & mask;
-
-                // 1. 尝试直接插入
-                if (table.find(hs[k]) == table.end()) {
-                    table[hs[k]] = {curr_x, curr_fp};
-                    success = true;
-                    break;
-                }
-            }
-
-            if (success) {
+    for (size_t new_item = 0; new_item < elements.size(); ++new_item) {
+        bool directly_assigned = false;
+        for (size_t k = 0; k < kSparseCompressionChoices; ++k) {
+            const uint32_t position = locations[new_item][k];
+            if (!occupant.contains(position)) {
+                occupant[position] = new_item;
+                assignment[new_item] = position;
+                directly_assigned = true;
                 break;
             }
-
-            // 2. Cuckoo 踢出逻辑
-            uint32_t curr_h = hs[dist(rng)];
-            // If collision, evict and try to re-insert
-            CuckooEntry evicted = table[curr_h];
-            table[curr_h] = {curr_x, curr_fp};
-
-            curr_x = evicted.original_val;
-            curr_fp = evicted.fingerprint;
+        }
+        if (directly_assigned) {
+            max_augmenting_search =
+                std::max(max_augmenting_search, size_t{1});
+            continue;
         }
 
-        if (!success) {
-            std::cout << "Fatal: Cuckoo hashing insertion failed after "
-                      << MAX_ITER << " iterations.\n"
-                      << std::endl;
-            std::abort();
+        if (++search_id == 0) {
+            std::fill(seen_item.begin(), seen_item.end(), 0);
+            search_id = 1;
+        }
+
+        std::queue<size_t> frontier;
+        frontier.push(new_item);
+        seen_item[new_item] = search_id;
+        std::unordered_map<uint32_t, size_t> parent_item_for_position;
+        parent_item_for_position.reserve(16);
+        uint64_t free_position = unassigned;
+        size_t searched_items = 0;
+
+        while (!frontier.empty() && free_position == unassigned) {
+            const size_t item = frontier.front();
+            frontier.pop();
+            ++searched_items;
+            for (size_t k = 0; k < kSparseCompressionChoices; ++k) {
+                const uint32_t position = locations[item][k];
+                if (!parent_item_for_position.emplace(position, item).second)
+                    continue;
+                const auto existing = occupant.find(position);
+                if (existing == occupant.end()) {
+                    free_position = position;
+                    break;
+                }
+                if (seen_item[existing->second] != search_id) {
+                    seen_item[existing->second] = search_id;
+                    frontier.push(existing->second);
+                }
+            }
+        }
+
+        max_augmenting_search =
+            std::max(max_augmenting_search, searched_items);
+        if (free_position == unassigned)
+            throw std::runtime_error(
+                "exact sparse universe compression has no feasible mapping");
+
+        uint32_t position = static_cast<uint32_t>(free_position);
+        while (true) {
+            const size_t item = parent_item_for_position.at(position);
+            const uint64_t old_position = assignment[item];
+            if (old_position != unassigned)
+                occupant.erase(static_cast<uint32_t>(old_position));
+            occupant[position] = item;
+            assignment[item] = position;
+            if (old_position == unassigned)
+                break;
+            position = static_cast<uint32_t>(old_position);
         }
     }
 
-    // 3. 整理结果：导出为 [hash, fingerprint] 对数组
-    std::vector<uint32_t> hashes;
-    hashes.reserve(elements.size());
-    std::vector<uint32_t> fps;
-    fps.reserve(elements.size());
-    for (auto const &[h_val, entry] : table) {
-        hashes.push_back(h_val);
-        fps.push_back(entry.fingerprint);
+    universe_compression_result result;
+    result.hashes.resize(elements.size());
+    result.fingerprints.resize(elements.size());
+    // Preserve source order so each output position remains visibly paired
+    // with the fingerprint of the same server item.
+    for (size_t item = 0; item < elements.size(); ++item) {
+        if (assignment[item] == unassigned)
+            throw std::logic_error(
+                "exact sparse universe compression lost an item");
+        result.hashes[item] = static_cast<uint32_t>(assignment[item]);
+        result.fingerprints[item] =
+            sparse_fingerprint(elements[item], public_seed);
     }
-
-    return std::make_pair(hashes, fps);
+    result.max_augmenting_search = max_augmenting_search;
+    return result;
 }
 
 struct query_t {
     uint32_t index;
     uint32_t hash;
-    uint32_t fingerprint;
+    uint64_t fingerprint;
 };
 
-std::vector<std::vector<query_t>>
-construct_queries(const std::vector<uint64_t> &elements, const uint32_t &mask,
-                  const uint32_t &max_queries) {
-    // perform a simple hash
-    std::list<query_t> array;
-    std::vector<uint32_t> hashes;
-    hashes.reserve(elements.size() * K);
+std::vector<query_t>
+construct_query_candidates(const std::vector<uint64_t> &elements,
+                           const uint32_t &mask,
+                           const sparse_public_seed &public_seed) {
+    std::vector<query_t> candidates;
+    candidates.reserve(elements.size() * kSparseCompressionChoices);
 
     for (uint32_t i = 0; i < elements.size(); ++i) {
         const uint64_t &value = elements[i];
 
-        uint32_t fp = chacha20_fingerprint(value, KEY_FP);
+        uint64_t fp = sparse_fingerprint(value, public_seed);
+        std::array<uint32_t, kSparseCompressionChoices> locations =
+            sparse_location_hashes(value, public_seed.location_hash_seed);
 
-        for (uint32_t k = 0; k < K; ++k) {
-            uint32_t h = chacha20_fingerprint(value, KEY_HASH[k]) & mask;
-            hashes.push_back(h);
-            array.push_back(
+        for (uint32_t k = 0; k < kSparseCompressionChoices; ++k) {
+            const uint32_t h = locations[k] & mask;
+            candidates.push_back(
                 (query_t){.index = i, .hash = h, .fingerprint = fp});
         }
     }
-
-    std::sort(hashes.begin(), hashes.end());
-
-    // count max duplicate element times
-    uint32_t max_duplicate = 0;
-    for (size_t i = 0, j = 0; i < hashes.size(); i = j) {
-        uint32_t current_duplicate = 0;
-        while (j < hashes.size() && hashes[i] == hashes[j]) {
-            current_duplicate++;
-            j++;
-        }
-        if (current_duplicate > max_duplicate)
-            max_duplicate = current_duplicate;
-    }
-
-    std::cout << "max queries = " << max_queries << std::endl;
-    std::cout << "max duplicates = " << max_duplicate << std::endl;
-
-    if (max_duplicate > max_queries) {
-        std::cerr << "Fatal: max duplicate element times exceeds max queries."
-                  << std::endl;
-        std::abort();
-    }
-
-    // Split occurrences across fixed, balanced executions.  Each execution
-    // contains a table position at most once.
-    std::vector<std::vector<query_t>> queries(max_queries);
-    std::vector<std::unordered_set<uint32_t>> used_hashes(max_queries);
-    for (const query_t &query : array) {
-        size_t selected = max_queries;
-        for (size_t i = 0; i < max_queries; ++i) {
-            if (!used_hashes[i].contains(query.hash) &&
-                (selected == max_queries ||
-                 queries[i].size() < queries[selected].size())) {
-                selected = i;
-            }
-        }
-        if (selected == max_queries) {
-            std::cerr << "Fatal: unable to schedule duplicate query."
-                      << std::endl;
-            std::abort();
-        }
-        queries[selected].push_back(query);
-        used_hashes[selected].insert(query.hash);
-    }
-
-    return queries;
+    return candidates;
 }
+
+#endif

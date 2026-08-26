@@ -14,6 +14,8 @@ The package contains source code only. It intentionally excludes generated
 binaries, build directories, experiment logs, result tables, private datasets,
 and repository history. The executables generate deterministic synthetic sets
 internally, so no dataset is required for the included correctness runs.
+SparsePSI samples fresh public hashing/fingerprint seeds and private masks for
+each session; its synthetic inputs remain deterministic.
 
 ## Quick start
 
@@ -87,6 +89,8 @@ The equivalent direct commands are:
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4 \
   --target DensePSI DensePSI+ DensePSI_sparse
+cmake --build build --parallel 4 --target SparseProtocolTests
+ctest --test-dir build --output-on-failure -R sparse_protocol_unit
 ```
 
 No initialization command such as `git submodule update` is needed.
@@ -118,7 +122,41 @@ DensePSI and DensePSI+ parameters can be changed with
 `DENSE_POLY_DEGREE`, `DENSE_IN_BITLEN`, `DENSE_ADDR_BITLEN`, and
 `DENSE_OUT_BITLEN`. SparsePSI parameters use `SPARSE_SERVER_ELEMENTS`,
 `SPARSE_CLIENT_ELEMENTS`, `SPARSE_INTERSECTION`, `SPARSE_POLY_DEGREE`,
-`SPARSE_SOURCE_BITLEN`, and `SPARSE_EPSILON`.
+`SPARSE_SOURCE_BITLEN`, `SPARSE_EPSILON`, and `SPARSE_HAMMING_WEIGHT`
+(default `2`). Set `SPARSE_PUBLIC_SEED_FILE` to pass the corresponding
+archive path to both local roles. SparsePSI fixes the downstream Cuckoo choice
+count to `k=2` and jointly routes all candidates into three lookup executions.
+Its validated HE parameter set requires Hamming weight `2` and polynomial
+modulus degree `16384`; the binary rejects other values instead of silently
+using an unvalidated modulus chain.
+
+After its local input is fixed, the SparsePSI server samples the three
+affine-fingerprint coefficients, a 256-bit compression-location seed, and a
+256-bit downstream master seed from the system CSPRNG. The server sends the
+92-byte version-3 public-seed object on a separate setup connection. The
+client closes that connection, expands the public parameters and routes its
+queries, and only then opens the three timed request/response connections.
+Thus public expansion is setup rather than server online wait. A
+domain-separated SHA-256 digest of each `(location seed,item)`
+produces all three compression locations in one call. Both roles expand the
+downstream seed with domain-separated SHAKE256 and unbiased
+Fisher--Yates shuffling into one permutation of `[0,B-1]` for every
+`(choice,x_low)`, where `B=nbins/2`. The analysis models SHAKE256 as a public
+random oracle and likewise models the location hashes as SHA-256 random-oracle
+outputs. The implementation stores only the forward permutations and
+releases them after server table construction or client query routing. Seed
+communication is included in the public-parameter and total-wire counts, and
+expansion time is included in setup and logged separately.
+
+Runs can replay the public seed printed in both logs by passing
+`--sparse-public-seed location256,downstream256,a_low,a_high,b` to both roles.
+The two 256-bit fields are exactly 64 hexadecimal digits, optionally prefixed
+by `0x`; the other words accept decimal or `0x` notation. For binary
+archive/replay, pass `--sparse-public-seed-file PATH`: the server loads an
+existing version-3 seed file, or samples and saves a fresh seed when `PATH`
+does not exist; the client verifies an existing file or saves the received
+seed. These overrides are intended for reproducible experiments; fresh public
+parameters are the protocol default.
 
 For example, the following repeats the packed local run three times without
 creating a results directory:

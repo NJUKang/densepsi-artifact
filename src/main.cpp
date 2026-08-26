@@ -3,14 +3,21 @@
 #include <cstdlib>
 #include <functional>
 #include <future>
+#include <filesystem>
+#include <fstream>
 #include <getopt.h>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <omp.h>
+#include <optional>
 #include <ostream>
 #include <seal/seal.h>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "const_weight_code.h"
 #include "cuckoo_hashing.h"
@@ -185,6 +192,146 @@ void print_e2e_metrics(const psi_analysis &analysis, e_role role,
 } // namespace
 #endif
 
+#if PSI_MODE_SPARSE
+namespace {
+
+uint64_t parse_seed_coefficient(std::string_view text) {
+    size_t parsed = 0;
+    const uint64_t value = std::stoull(std::string(text), &parsed, 0);
+    if (parsed != text.size())
+        throw std::invalid_argument("invalid fingerprint-seed coefficient");
+    return value;
+}
+
+std::array<uint8_t, 32> parse_seed256(std::string_view field,
+                                      std::string_view name) {
+    if (field.starts_with("0x") || field.starts_with("0X"))
+        field.remove_prefix(2);
+    if (field.size() != 64)
+        throw std::invalid_argument(std::string(name) +
+                                    " must contain exactly 64 hex digits");
+    const auto hex_nibble = [name](char digit) -> uint8_t {
+        if (digit >= '0' && digit <= '9')
+            return static_cast<uint8_t>(digit - '0');
+        if (digit >= 'a' && digit <= 'f')
+            return static_cast<uint8_t>(digit - 'a' + 10);
+        if (digit >= 'A' && digit <= 'F')
+            return static_cast<uint8_t>(digit - 'A' + 10);
+        throw std::invalid_argument(std::string(name) +
+                                    " contains a non-hex digit");
+    };
+    std::array<uint8_t, 32> seed{};
+    for (size_t i = 0; i < seed.size(); ++i) {
+        seed[i] = static_cast<uint8_t>((hex_nibble(field[2 * i]) << 4U) |
+                                       hex_nibble(field[2 * i + 1U]));
+    }
+    return seed;
+}
+
+sparse_public_seed parse_sparse_public_seed(std::string_view text) {
+    std::array<std::string_view, 5> fields{};
+    size_t start = 0;
+    for (size_t i = 0; i < fields.size(); ++i) {
+        const size_t comma = text.find(',', start);
+        if ((i + 1U == fields.size()) !=
+            (comma == std::string_view::npos)) {
+            throw std::invalid_argument(
+                "--sparse-public-seed must contain "
+                "location256,downstream256,a_low,a_high,b");
+        }
+        const size_t end =
+            comma == std::string_view::npos ? text.size() : comma;
+        fields[i] = text.substr(start, end - start);
+        start = end + 1U;
+    }
+
+    sparse_public_seed seed{
+        .location_hash_seed = parse_seed256(fields[0], "location256"),
+        .downstream_permutation_seed =
+            parse_seed256(fields[1], "downstream256"),
+        .coefficient_low = parse_seed_coefficient(fields[2]),
+        .coefficient_high = parse_seed_coefficient(fields[3]),
+        .offset = parse_seed_coefficient(fields[4]),
+    };
+    validate_sparse_public_seed(seed);
+    return seed;
+}
+
+std::string format_sparse_public_seed(const sparse_public_seed &seed) {
+    std::ostringstream output;
+    output << std::hex << std::setfill('0');
+    output << "0x";
+    for (uint8_t byte : seed.location_hash_seed)
+        output << std::setw(2) << static_cast<unsigned int>(byte);
+    output << ",0x";
+    for (uint8_t byte : seed.downstream_permutation_seed)
+        output << std::setw(2) << static_cast<unsigned int>(byte);
+    output << ',';
+    output << "0x" << std::setw(15) << seed.coefficient_low << ",0x"
+           << std::setw(15) << seed.coefficient_high << ",0x" << std::setw(15)
+           << seed.offset;
+    return output.str();
+}
+
+bool send_sparse_public_seed(int socket_fd, const sparse_public_seed &seed) {
+    const auto wire = serialize_sparse_public_seed(seed);
+    return send_all(socket_fd, wire.data(), wire.size()) ==
+           static_cast<ssize_t>(wire.size());
+}
+
+bool receive_sparse_public_seed(int socket_fd, sparse_public_seed &seed) {
+    std::array<uint8_t, kSparsePublicSeedWireSize> wire{};
+    if (recv_all(socket_fd, wire.data(), wire.size()) !=
+        static_cast<ssize_t>(wire.size())) {
+        return false;
+    }
+    seed = deserialize_sparse_public_seed(wire);
+    return true;
+}
+
+std::vector<uint8_t> read_sparse_public_seed_file(
+    const std::filesystem::path &path) {
+    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    if (!input)
+        throw std::runtime_error("cannot open sparse public seed file: " +
+                                 path.string());
+    const std::streamsize length = input.tellg();
+    if (length < 0)
+        throw std::runtime_error("cannot size sparse public seed file: " +
+                                 path.string());
+    input.seekg(0);
+    std::vector<uint8_t> wire(static_cast<size_t>(length));
+    if (!wire.empty() &&
+        !input.read(reinterpret_cast<char *>(wire.data()), length)) {
+        throw std::runtime_error("cannot read sparse public seed file: " +
+                                 path.string());
+    }
+    return wire;
+}
+
+void write_sparse_public_seed_file(const std::filesystem::path &path,
+                                   std::span<const uint8_t> wire) {
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    if (!output ||
+        !output.write(reinterpret_cast<const char *>(wire.data()),
+                      static_cast<std::streamsize>(wire.size()))) {
+        throw std::runtime_error("cannot write sparse public seed file: " +
+                                 path.string());
+    }
+    output.close();
+    if (!output)
+        throw std::runtime_error("cannot close sparse public seed file: " +
+                                 path.string());
+}
+
+sparse_public_seed load_sparse_public_seed_file(
+    const std::filesystem::path &path) {
+    return deserialize_sparse_public_seed(read_sparse_public_seed_file(path));
+}
+
+} // namespace
+#endif
+
 int main(int argc, char *argv[]) {
 
     int threads = 1;
@@ -193,9 +340,17 @@ int main(int argc, char *argv[]) {
     uint32_t outbitlen = 12;
     uint32_t server_neles = 1 << 22;
     uint32_t client_neles = 1 << 10;
+#if PSI_MODE_SPARSE
+    uint32_t poly_modulus_degree = 16384;
+#else
     uint32_t poly_modulus_degree = 8192;
+#endif
     uint32_t nhashfuns = 2;
+#if PSI_MODE_SPARSE
+    uint32_t hamming_weight = 2;
+#else
     uint32_t hamming_weight = 4;
+#endif
     int role = ROLE_CLIENT;
     const char *ipaddr = "127.0.0.1";
     uint32_t port_arg = 9998;
@@ -205,9 +360,11 @@ int main(int argc, char *argv[]) {
 #endif
 
     double epsilon = 0.2;
-    int max_queries = 2;
+    int max_queries = 3;
 #if PSI_MODE_SPARSE
     uint32_t source_bitlen = 64;
+    std::optional<sparse_public_seed> sparse_public_seed_override;
+    std::optional<std::filesystem::path> sparse_public_seed_file;
 #endif
 
     // 定义长选项
@@ -229,6 +386,8 @@ int main(int argc, char *argv[]) {
         {"port", required_argument, nullptr, 'P'},
 #if PSI_MODE_SPARSE
         {"source-bitlen", required_argument, nullptr, 1001},
+        {"sparse-public-seed", required_argument, nullptr, 1002},
+        {"sparse-public-seed-file", required_argument, nullptr, 1003},
 #endif
 #if PSI_MODE_2PARTY
         {"bit-extraction", required_argument, nullptr, 1000},
@@ -304,6 +463,21 @@ int main(int argc, char *argv[]) {
             source_bitlen = std::strtoul(optarg, nullptr, 10);
 #endif
             break;
+        case 1002:
+#if PSI_MODE_SPARSE
+            try {
+                sparse_public_seed_override = parse_sparse_public_seed(optarg);
+            } catch (const std::exception &error) {
+                std::cerr << error.what() << std::endl;
+                return 1;
+            }
+#endif
+            break;
+        case 1003:
+#if PSI_MODE_SPARSE
+            sparse_public_seed_file = std::filesystem::path(optarg);
+#endif
+            break;
         default:
             std::cerr
                 << "Usage: " << argv[0]
@@ -335,7 +509,11 @@ int main(int argc, char *argv[]) {
                 << "  --nhashfuns/-h       Cuckoo Hash functions (default 2)"
                 << std::endl
                 << "  --hamming-weight/-w  Hamming weight for encoding "
+#if PSI_MODE_SPARSE
+                   "(default 2 in sparse mode)"
+#else
                    "(default 4)"
+#endif
                 << std::endl
                 << "  --threads/-j         Parallel threads (default 1)"
                 << std::endl
@@ -350,6 +528,12 @@ int main(int argc, char *argv[]) {
 #if PSI_MODE_SPARSE
                 << "  --source-bitlen      Source identifier-universe bits "
                    "(default 64)"
+                << std::endl
+                << "  --sparse-public-seed  Public "
+                   "location256,downstream256,a_low,a_high,b override"
+                << std::endl
+                << "  --sparse-public-seed-file  Load an archived public "
+                   "seed, or save a fresh one if the file is absent"
                 << std::endl
 #endif
 #if PSI_MODE_2PARTY
@@ -371,6 +555,23 @@ int main(int argc, char *argv[]) {
 #if PSI_MODE_SPARSE
     if (source_bitlen == 0 || source_bitlen > 64) {
         std::cerr << "--source-bitlen must be in [1,64]" << std::endl;
+        return 1;
+    }
+    if (nhashfuns != 2) {
+        std::cerr << "SparsePSI joint query routing requires --nhashfuns=2"
+                  << std::endl;
+        return 1;
+    }
+    if (hamming_weight != 2) {
+        std::cerr << "SparsePSI's validated HE parameters require "
+                     "--hamming-weight=2"
+                  << std::endl;
+        return 1;
+    }
+    if (poly_modulus_degree != 16384) {
+        std::cerr << "SparsePSI's validated 438-bit coefficient chain "
+                     "requires --poly-modulus-degree=16384"
+                  << std::endl;
         return 1;
     }
 #endif
@@ -454,12 +655,79 @@ int main(int argc, char *argv[]) {
         auto prepare_start = std::chrono::high_resolution_clock::now();
 
 #if PSI_MODE_SPARSE
+        sparse_csprng seed_rng;
+        bool loaded_public_seed = false;
+        sparse_public_seed public_seed{};
+        if (sparse_public_seed_file &&
+            std::filesystem::exists(*sparse_public_seed_file)) {
+            public_seed =
+                load_sparse_public_seed_file(*sparse_public_seed_file);
+            loaded_public_seed = true;
+            if (sparse_public_seed_override &&
+                public_seed != *sparse_public_seed_override) {
+                throw std::runtime_error(
+                    "--sparse-public-seed differs from archived seed file");
+            }
+        } else {
+            public_seed = sparse_public_seed_override
+                              ? *sparse_public_seed_override
+                              : generate_sparse_public_seed(seed_rng);
+            if (sparse_public_seed_file) {
+                const auto wire = serialize_sparse_public_seed(public_seed);
+                write_sparse_public_seed_file(*sparse_public_seed_file, wire);
+            }
+        }
+        std::cout << "sparse public seed (wire v3): "
+                  << format_sparse_public_seed(public_seed);
+        if (sparse_public_seed_file)
+            std::cout << " file=" << sparse_public_seed_file->string();
+        std::cout << std::endl;
+
+        const uint32_t permutation_table_length =
+            uint32_t{1} << params.outbitlen;
+        const uint32_t permutation_bucket_count =
+            static_cast<uint32_t>(params.nbins / params.nhashfuns);
+        const auto permutation_start =
+            std::chrono::high_resolution_clock::now();
+        install_sparse_downstream_permutations(
+            params.hs, generate_sparse_downstream_permutations(
+                           permutation_table_length,
+                           permutation_bucket_count,
+                           public_seed.downstream_permutation_seed));
+        const auto permutation_end =
+            std::chrono::high_resolution_clock::now();
+        const uint64_t downstream_permutation_setup_time =
+            (permutation_end - permutation_start).count() / 1000000;
+        std::cout << "sparse downstream permutations: model=SHAKE256-RO"
+                  << " source="
+                  << (loaded_public_seed ? "seed-file" : "public-seed")
+                  << " L=" << permutation_table_length
+                  << " B=" << permutation_bucket_count
+                  << " forward_bytes="
+                  << params.hs.downstream_permutations.size() *
+                         sizeof(uint16_t)
+                  << " expansion_time="
+                  << downstream_permutation_setup_time << " ms" << std::endl;
+
         std::cout << "cuckoo hashing..." << std::endl;
-        auto compression = universe_compress(datas, (1 << params.inbitlen) - 1);
-        std::vector<uint32_t> elements = compression.first;
-        std::vector<uint32_t> fingerprints = compression.second;
+        const uint32_t compression_mask =
+            params.inbitlen == 32
+                ? std::numeric_limits<uint32_t>::max()
+                : (uint32_t{1} << params.inbitlen) - 1U;
+        auto compression =
+            universe_compress(datas, compression_mask, public_seed);
+        std::cout << "sparse universe mapping: status=success"
+                  << " items=" << compression.hashes.size()
+                  << " choices=" << kSparseCompressionChoices
+                  << " max_augmenting_search="
+                  << compression.max_augmenting_search << std::endl;
+        std::vector<uint32_t> elements = std::move(compression.hashes);
+        std::vector<uint64_t> fingerprints =
+            std::move(compression.fingerprints);
         std::cout << "simple hashing..." << std::endl;
         server_ctx server = prepare_server(params, elements, fingerprints);
+        std::vector<uint16_t>().swap(params.hs.downstream_permutations);
+        params.hs.permutation_bucket_count = 0;
 #else
         std::cout << "simple hashing..." << std::endl;
         server_ctx server = prepare_server(params, elements);
@@ -492,6 +760,24 @@ int main(int argc, char *argv[]) {
         uint64_t online_time = 0;
 
 #if PSI_MODE_SPARSE
+        std::cout << "waiting for sparse setup connection..." << std::endl;
+        int setup_client = accept(fd, (sockaddr *)&addr, &addrlen);
+        if (setup_client < 0) {
+            perror("accept sparse setup");
+            close(fd);
+            exit(1);
+        }
+        if (!send_sparse_public_seed(setup_client, public_seed)) {
+            perror("send_sparse_public_seed");
+            close(setup_client);
+            close(fd);
+            exit(1);
+        }
+        analysis.public_seed_size += kSparsePublicSeedWireSize;
+        close(setup_client);
+        std::cout << "sparse setup seed sent; waiting for online readiness"
+                  << std::endl;
+
         for (int t = 0; t < max_queries; ++t) {
 #endif
 
@@ -534,12 +820,18 @@ int main(int argc, char *argv[]) {
                 close(fd);
                 exit(1);
             }
+#if PSI_MODE_SPARSE
+            analysis.wire_request_size += ss.str().size();
+#endif
 
             std::cout << "server computing..." << std::endl;
             const auto he_compute_start = std::chrono::steady_clock::now();
 #if PSI_MODE_2PARTY
             psi_response_ctx res = server_compute_psi(
                 server, params, ss, analysis, server_mask_share_a);
+#elif PSI_MODE_SPARSE
+            psi_response_ctx res = server_compute_psi(
+                server, params, ss, analysis, t == 0);
 #else
             psi_response_ctx res =
                 server_compute_psi(server, params, ss, analysis);
@@ -553,6 +845,9 @@ int main(int argc, char *argv[]) {
                 close(fd);
                 exit(1);
             }
+#if PSI_MODE_SPARSE
+            analysis.wire_response_size += res.stream.str().size();
+#endif
             const auto he_window_end = std::chrono::steady_clock::now();
             close(client);
 #if PSI_MODE_2PARTY
@@ -596,11 +891,35 @@ int main(int argc, char *argv[]) {
 
         std::cout << "Analysis" << std::endl;
         std::cout << "  setup_time  = " << setup_time << " ms" << std::endl;
+#if PSI_MODE_SPARSE
+        std::cout << "  downstream_permutation_setup_time = "
+                  << downstream_permutation_setup_time << " ms" << std::endl;
+#endif
 #if !PSI_MODE_2PARTY
         std::cout << "  online_time   = " << online_time << " ms" << std::endl;
 #endif
         std::cout << "  response_size = " << analysis.res_ct_size / 1000000.0
                   << " MB" << std::endl;
+#if PSI_MODE_SPARSE
+        std::cout << "SPARSE_COMM role=server"
+                  << " executions=" << max_queries
+                  << " public_seed=" << analysis.public_seed_size
+                  << " location_seed=" << kSparseLocationSeedBytes
+                  << " downstream_seed=" << kSparseDownstreamSeedBytes
+                  << " public_parameters=" << analysis.public_seed_size
+                  << " request_payload=" << analysis.wire_request_size
+                  << " response_payload=" << analysis.wire_response_size
+                  << " total_payload="
+                  << analysis.public_seed_size + analysis.wire_request_size +
+                         analysis.wire_response_size
+                  << " stream_framing="
+                  << 2U * max_queries * sizeof(uint32_t)
+                  << " total_wire="
+                  << analysis.public_seed_size + analysis.wire_request_size +
+                         analysis.wire_response_size +
+                         2U * max_queries * sizeof(uint32_t)
+                  << std::endl;
+#endif
 #if PSI_MODE_2PARTY
         std::cout << "  aby_server_setup  = "
                   << analysis.server_setup_sent / 1000000.0 << " MB"
@@ -634,27 +953,113 @@ int main(int argc, char *argv[]) {
             source_bitlen);
 
         std::vector<bool> found(params.client_neles);
+        sparse_public_seed public_seed{};
+        uint64_t downstream_permutation_setup_time = 0;
+        uint64_t public_parameter_setup_time = 0;
+        sparse_query_routing query_routing{};
+        const auto key_setup_start =
+            std::chrono::high_resolution_clock::now();
+        client_ctx client = prepare_client(params);
+        const auto key_setup_end = std::chrono::high_resolution_clock::now();
+        setup_time +=
+            (key_setup_end - key_setup_start).count() / 1000000;
 
-        auto setup_start = std::chrono::high_resolution_clock::now();
-        auto queries =
-            construct_queries(datas, (1 << params.inbitlen) - 1, max_queries);
-        auto setup_end = std::chrono::high_resolution_clock::now();
-        setup_time += (setup_end - setup_start).count() / 1000000;
+        const auto public_setup_start =
+            std::chrono::high_resolution_clock::now();
+        std::cout << "connecting for sparse setup..." << std::endl;
+        int setup_fd = create_client_socket(ipaddr, he_port);
+        if (!receive_sparse_public_seed(setup_fd, public_seed)) {
+            perror("receive_sparse_public_seed");
+            close(setup_fd);
+            exit(1);
+        }
+        close(setup_fd);
+        analysis.public_seed_size += kSparsePublicSeedWireSize;
+        if (sparse_public_seed_override &&
+            public_seed != *sparse_public_seed_override) {
+            throw std::runtime_error(
+                "server public seed differs from CLI override");
+        }
+        if (sparse_public_seed_file) {
+            if (std::filesystem::exists(*sparse_public_seed_file)) {
+                const sparse_public_seed archived_seed =
+                    load_sparse_public_seed_file(*sparse_public_seed_file);
+                if (archived_seed != public_seed) {
+                    throw std::runtime_error(
+                        "server public seed differs from "
+                        "--sparse-public-seed-file");
+                }
+            } else {
+                const auto wire = serialize_sparse_public_seed(public_seed);
+                write_sparse_public_seed_file(*sparse_public_seed_file, wire);
+            }
+        }
+        std::cout << "sparse public seed (wire v3): "
+                  << format_sparse_public_seed(public_seed) << std::endl;
+
+        const uint32_t permutation_table_length =
+            uint32_t{1} << params.outbitlen;
+        const uint32_t permutation_bucket_count =
+            static_cast<uint32_t>(params.nbins / params.nhashfuns);
+        const auto permutation_start =
+            std::chrono::high_resolution_clock::now();
+        install_sparse_downstream_permutations(
+            params.hs, generate_sparse_downstream_permutations(
+                           permutation_table_length,
+                           permutation_bucket_count,
+                           public_seed.downstream_permutation_seed));
+        const auto permutation_end =
+            std::chrono::high_resolution_clock::now();
+        downstream_permutation_setup_time =
+            (permutation_end - permutation_start).count() / 1000000;
+        std::cout << "sparse downstream permutations: model=SHAKE256-RO"
+                  << " source=server-seed"
+                  << " L=" << permutation_table_length
+                  << " B=" << permutation_bucket_count
+                  << " forward_bytes="
+                  << params.hs.downstream_permutations.size() *
+                         sizeof(uint16_t)
+                  << " expansion_time=" << downstream_permutation_setup_time
+                  << " ms" << std::endl;
+
+        const uint32_t compression_mask =
+            params.inbitlen == 32
+                ? std::numeric_limits<uint32_t>::max()
+                : (uint32_t{1} << params.inbitlen) - 1U;
+        const std::vector<query_t> candidates =
+            construct_query_candidates(datas, compression_mask, public_seed);
+        query_routing = route_sparse_query_candidates(
+            params.hs, candidates, max_queries);
+        std::vector<uint16_t>().swap(params.hs.downstream_permutations);
+        params.hs.permutation_bucket_count = 0;
+        const auto public_setup_end =
+            std::chrono::high_resolution_clock::now();
+        public_parameter_setup_time =
+            (public_setup_end - public_setup_start).count() / 1000000;
+        setup_time += public_parameter_setup_time;
+
+        std::cout << "sparse query routing: status=success"
+                  << " candidates=" << query_routing.candidate_count
+                  << " k=" << params.nhashfuns
+                  << " executions=" << max_queries
+                  << " max_multiplicity="
+                  << query_routing.max_compressed_multiplicity
+                  << " max_bucket_load=" << query_routing.max_bucket_load
+                  << " execution_loads=";
+        for (size_t i = 0; i < query_routing.execution_loads.size(); ++i) {
+            if (i != 0)
+                std::cout << ',';
+            std::cout << query_routing.execution_loads[i];
+        }
+        std::cout << " public_setup_time=" << public_parameter_setup_time
+                  << " ms" << std::endl;
 
         for (int t = 0; t < max_queries; ++t) {
-            std::vector<uint32_t> elements;
-            std::vector<additional_data> additions;
-
-            const auto &query = queries[t];
-
-            for (size_t i = 0; i < query.size(); ++i) {
-                elements.push_back(query[i].hash);
-                additions.push_back(
-                    (additional_data){.fingerprint = query[i].fingerprint,
-                                      .index = query[i].index});
-            }
-
-            std::cout << "there is " << query.size()
+            std::cout << "connecting to server..." << std::endl;
+            int fd = create_client_socket(ipaddr, he_port);
+            const auto &preassigned_table =
+                query_routing.execution_tables.at(t);
+            std::cout << "there are " << query_routing.execution_loads.at(t)
                       << " elements in this query." << std::endl;
 
 #else
@@ -663,13 +1068,17 @@ int main(int argc, char *argv[]) {
             params.server_neles - intersection_size + params.client_neles);
 #endif
 
+#if !PSI_MODE_SPARSE
             auto prepare_start = std::chrono::high_resolution_clock::now();
             client_ctx client = prepare_client(params);
             auto prepare_end = std::chrono::high_resolution_clock::now();
             setup_time += (prepare_end - prepare_start).count() / 1000000;
+#endif
 
+#if !PSI_MODE_SPARSE
             std::cout << "connecting to server..." << std::endl;
             int fd = create_client_socket(ipaddr, he_port);
+#endif
 #if PSI_MODE_2PARTY
             std::unique_ptr<MulMsbBitExtraction> mul_msb_extractor;
             std::unique_ptr<A2BAnd> a2b_and_extractor;
@@ -692,8 +1101,9 @@ int main(int argc, char *argv[]) {
             auto send_start = std::chrono::high_resolution_clock::now();
             std::cout << "making request..." << std::endl;
 #if PSI_MODE_SPARSE
-            psi_request_ctx req = client_make_request(client, params, analysis,
-                                                      elements, additions);
+            psi_request_ctx req = client_make_request(
+                client, params, analysis, std::span<uint32_t>{}, {},
+                preassigned_table, t == 0);
 #elif PSI_MODE_2PARTY
             std::function<void(const std::vector<uint16_t> &)>
                 on_multiplier_ready;
@@ -725,6 +1135,10 @@ int main(int argc, char *argv[]) {
                 client_make_request(client, params, analysis, elements);
 #endif
 
+#if PSI_MODE_SPARSE
+            analysis.wire_request_size += req.stream.str().size();
+#endif
+
             std::cout << "sending request..." << std::endl;
             if (!send_stream(fd, req.stream)) {
                 perror("send_stream");
@@ -743,6 +1157,9 @@ int main(int argc, char *argv[]) {
                 close(fd);
                 exit(1);
             }
+#if PSI_MODE_SPARSE
+            analysis.wire_response_size += ss.str().size();
+#endif
             close(fd);
 
 #if PSI_MODE_SPARSE
@@ -805,13 +1222,20 @@ int main(int argc, char *argv[]) {
 
 #if PSI_MODE_SPARSE
         intersection_size = std::max(intersection_size, 0);
+        const bool sparse_intersection_correct =
+            intersection_count == static_cast<uint32_t>(intersection_size);
         std::cout << "intersection_count = " << intersection_count << "/"
                   << intersection_size << std::endl;
         std::cout << "error rate = "
-                  << static_cast<double>(intersection_count -
-                                         intersection_size) /
+                  << (static_cast<double>(intersection_count) -
+                      static_cast<double>(intersection_size)) /
                          params.client_neles * 100.0
                   << "%" << std::endl;
+        if (!sparse_intersection_correct) {
+            std::cerr << "[error] sparse intersection incorrect: "
+                      << intersection_count << " (expect "
+                      << intersection_size << ")" << std::endl;
+        }
 #else
         std::cout << "intersection_count = " << intersection_count << "/"
                   << intersection_size << std::endl;
@@ -827,6 +1251,12 @@ int main(int argc, char *argv[]) {
 
         std::cout << "Analysis" << std::endl;
         std::cout << "  setup_time   = " << setup_time << " ms" << std::endl;
+#if PSI_MODE_SPARSE
+        std::cout << "  downstream_permutation_setup_time = "
+                  << downstream_permutation_setup_time << " ms" << std::endl;
+        std::cout << "  public_parameter_setup_time = "
+                  << public_parameter_setup_time << " ms" << std::endl;
+#endif
 #if !PSI_MODE_2PARTY
         std::cout << "  online_time  = " << online_time << " ms" << std::endl;
 #endif
@@ -834,6 +1264,28 @@ int main(int argc, char *argv[]) {
                   << analysis.req_relin_size / 1000000.0 << " MB" << std::endl;
         std::cout << "  req_cts_size   = " << analysis.req_cts_size / 1000000.0
                   << " MB" << std::endl;
+#if PSI_MODE_SPARSE
+        std::cout << "SPARSE_COMM role=client"
+                  << " executions=" << max_queries
+                  << " public_seed=" << analysis.public_seed_size
+                  << " location_seed=" << kSparseLocationSeedBytes
+                  << " downstream_seed=" << kSparseDownstreamSeedBytes
+                  << " public_parameters=" << analysis.public_seed_size
+                  << " relin_key=" << analysis.req_relin_size
+                  << " query_ciphertexts=" << analysis.req_cts_size
+                  << " request_payload=" << analysis.wire_request_size
+                  << " response_payload=" << analysis.wire_response_size
+                  << " total_payload="
+                  << analysis.public_seed_size + analysis.wire_request_size +
+                         analysis.wire_response_size
+                  << " stream_framing="
+                  << 2U * max_queries * sizeof(uint32_t)
+                  << " total_wire="
+                  << analysis.public_seed_size + analysis.wire_request_size +
+                         analysis.wire_response_size +
+                         2U * max_queries * sizeof(uint32_t)
+                  << std::endl;
+#endif
 #if PSI_MODE_2PARTY
         std::cout << "  aby_client_setup   = "
                   << analysis.client_setup_sent / 1000000.0 << " MB"
@@ -848,6 +1300,10 @@ int main(int argc, char *argv[]) {
         print_mpc_analysis(analysis);
         print_e2e_metrics(analysis, CLIENT, setup_time, threads,
                           bit_extraction, he_port, 0.0, 0.0);
+#endif
+#if PSI_MODE_SPARSE
+        if (!sparse_intersection_correct)
+            return 1;
 #endif
     }
 

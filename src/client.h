@@ -44,11 +44,16 @@ psi_request_ctx
 client_make_request(client_ctx &client, const psi_params &params,
                     psi_analysis &analysis, const std::span<uint32_t> &elements,
                     const std::span<additional_data> &datas = {}
+#if PSI_MODE_SPARSE
+                    , const std::span<const cuckoo_hash_entry>
+                          &preassigned_hashes = {}
+#endif
 #if PSI_MODE_2PARTY
                     , const std::function<void(
                           const std::vector<uint16_t> &)> &on_multiplier_m_ready =
                           {}
 #endif
+                    , bool include_relin_keys = true
                     ) {
     // SEAL
     seal::Encryptor encryptor(params.context, client.secret_key);
@@ -58,8 +63,15 @@ client_make_request(client_ctx &client, const psi_params &params,
 
 // Encoding data
 #if PSI_MODE_SPARSE
-    std::vector<cuckoo_hash_entry> hashes =
-        cuckoo_hash(params.hs, elements, datas);
+    std::vector<cuckoo_hash_entry> hashes;
+    if (preassigned_hashes.empty()) {
+        hashes = cuckoo_hash(params.hs, elements, datas);
+    } else {
+        if (preassigned_hashes.size() != params.nbins)
+            throw std::invalid_argument(
+                "preassigned sparse query table has wrong bin count");
+        hashes.assign(preassigned_hashes.begin(), preassigned_hashes.end());
+    }
     std::vector<uint32_t> cuckoo_hash_table(hashes.size());
     std::vector<uint64_t> fingerprint_table(hashes.size());
     std::vector<uint32_t> indexes_table(hashes.size(), DUMMY);
@@ -129,7 +141,8 @@ client_make_request(client_ctx &client, const psi_params &params,
     size_t relin_size = 0;
     size_t cts_size = 0;
 
-    relin_size += client.relin_keys.save(stream);
+    if (include_relin_keys)
+        relin_size += client.relin_keys.save(stream);
     for (int i = 0; i < 2 * params.encoding_size; i++) {
         encoder.encode(client_data[i], pt);
         cts_size += encryptor.encrypt_symmetric(pt).save(stream);

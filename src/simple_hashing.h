@@ -25,18 +25,18 @@ simple_hash(const hash_state &hs, const std::span<uint32_t> &elements) {
 
 #elif PSI_MODE_SPARSE
 
-std::vector<std::vector<uint32_t>>
+std::vector<std::vector<uint64_t>>
 simple_hash(const hash_state &hs, const std::span<uint32_t> &elements,
-            const std::span<uint32_t> &fingerprints) {
-    std::vector<std::vector<uint32_t>> table(
-        hs.nbins, std::vector<uint32_t>(hs.maxbinsize, 0));
+            const std::span<uint64_t> &fingerprints) {
+    std::vector<std::vector<uint64_t>> table(
+        hs.nbins, std::vector<uint64_t>(hs.maxbinsize, 0));
 
 #pragma omp parallel for
     for (uint32_t i = 0; i < hs.nhashfuns; ++i) {
         uint32_t address, value;
         for (size_t j = 0; j < elements.size(); ++j) {
             hash(hs, elements[j], address, value, i);
-            table[address][value] = static_cast<uint32_t>(fingerprints[j]);
+            table[address][value] = fingerprints[j];
         }
     }
 

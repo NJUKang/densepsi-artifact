@@ -52,6 +52,7 @@ foreach(REQUIRED_FILE IN LISTS REQUIRED_VENDORED_FILES)
 endforeach()
 
 find_package(OpenMP REQUIRED)
+find_package(OpenSSL REQUIRED)
 
 message(STATUS "Using vendored Microsoft SEAL")
 add_subdirectory(extern/SEAL)
@@ -71,6 +72,7 @@ function(add_psi_target TARGET_NAME PSI_MODE_VALUE)
         ABY::aby
         ENCRYPTO_utils::encrypto_utils
         seal
+        OpenSSL::Crypto
         OpenMP::OpenMP_CXX)
 
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -84,3 +86,13 @@ endfunction()
 add_psi_target(DensePSI 0)
 add_psi_target(DensePSI+ 1)
 add_psi_target(DensePSI_sparse 2)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(SparseProtocolTests tests/sparse_protocol_test.cpp)
+    target_compile_definitions(SparseProtocolTests PRIVATE PSI_MODE=2)
+    target_include_directories(SparseProtocolTests PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(SparseProtocolTests PRIVATE OpenSSL::Crypto)
+    add_test(NAME sparse_protocol_unit COMMAND SparseProtocolTests)
+endif()
