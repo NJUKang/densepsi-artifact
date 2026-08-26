@@ -1,7 +1,7 @@
 # PSI protocol artifact
 
 This is the anonymous source artifact for *Scalable Unbalanced Private Set
-Intersection over Compact Identifier Universes*. It contains the three
+Intersection in Dense Regimes*. It contains the three
 prototype implementations described in the paper:
 
 | Binary | Protocol |
