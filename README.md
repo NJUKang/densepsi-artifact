@@ -89,11 +89,17 @@ The equivalent direct commands are:
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4 \
   --target DensePSI DensePSI+ DensePSI_sparse
-cmake --build build --parallel 4 --target SparseProtocolTests
-ctest --test-dir build --output-on-failure -R sparse_protocol_unit
+cmake --build build --parallel 4 --target SparseProtocolTests CryptoHashTests ChannelFinTests
+ctest --test-dir build --output-on-failure
 ```
 
 No initialization command such as `git submodule update` is needed.
+The tests include concurrent counter-prefixed hashing on a shared crypto
+instance, as used by the two Base OT directions. The vendored implementation
+uses per-call hash scratch storage to avoid cross-thread digest corruption.
+The channel regression deterministically delivers a final payload and FIN
+between the channel-state checks, and also checks concurrent draining. Channel
+closure observes FIN before checking whether all queued payloads were consumed.
 
 ## Local correctness and benchmark runs
 
@@ -195,6 +201,20 @@ check.
 - `scripts/run.sh`: parameterized two-party local runner
 - `DEPENDENCIES.lock`: upstream dependency revisions
 - `THIRD_PARTY_NOTICES.md`: dependency and license locations
+
+## November rebuttal source snapshot
+
+The latest experimental implementations are preserved in [`rebuttal/`](rebuttal/README.md).
+They include the DensePSI circuit-privacy experiments and the SparsePSI
+PermuteShare implementation used in the November 8–9 experiments. They have
+separate build targets, so the submission drivers above retain their parameter
+and measurement conventions. Both sets of targets use the repaired vendored
+Base-OT hashing and channel FIN handling.
+
+The snapshot contains source code and correctness checks. Historical binaries,
+private review notes, raw logs, and baseline repositories are not part of it.
+See the snapshot README for build commands and the distinction between the
+submission implementation and the later experimental variants.
 
 ## Scope and security notice
 

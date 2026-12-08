@@ -265,7 +265,9 @@ void crypto::hash_ctr(uint8_t* resbuf, uint32_t noutbytes, uint8_t* inbuf, uint3
 	uint8_t* tmpbuf = (uint8_t*) malloc(ninbytes + sizeof(uint64_t));
 	memcpy(tmpbuf, &ctr, sizeof(uint64_t));
 	memcpy(tmpbuf + sizeof(uint64_t), inbuf, ninbytes);
-	hash_routine(resbuf, noutbytes, tmpbuf, ninbytes+sizeof(uint64_t), sha_hash_buf);
+	// Both Base OT directions may share this crypto instance. hash() uses
+	// per-call scratch storage; sha_hash_buf would race between those threads.
+	hash(resbuf, noutbytes, tmpbuf, ninbytes+sizeof(uint64_t));
 	free(tmpbuf);
 }
 

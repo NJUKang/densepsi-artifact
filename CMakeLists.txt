@@ -7,6 +7,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(PSI_ENABLE_NATIVE_OPTIMIZATIONS
        "Enable host-specific compiler optimizations" OFF)
+option(PSI_BUILD_REBUTTAL
+       "Build the November 2026 rebuttal source snapshot" OFF)
 
 # This artifact is deliberately self-contained. Disable package discovery for
 # vendored libraries and all download-capable SEAL options. A missing vendored
@@ -89,10 +91,32 @@ add_psi_target(DensePSI_sparse 2)
 
 include(CTest)
 if(BUILD_TESTING)
+    find_package(Threads REQUIRED)
+    add_executable(CryptoHashTests tests/crypto_hash_test.cpp)
+    target_link_libraries(CryptoHashTests PRIVATE
+        ENCRYPTO_utils::encrypto_utils OpenSSL::Crypto Threads::Threads)
+    add_test(NAME crypto_hash_concurrency COMMAND CryptoHashTests)
+    set_tests_properties(crypto_hash_concurrency PROPERTIES TIMEOUT 60)
+
+    add_executable(ChannelFinTests tests/channel_fin_test.cpp)
+    target_link_libraries(ChannelFinTests PRIVATE
+        ENCRYPTO_utils::encrypto_utils Threads::Threads)
+    # Deterministic scheduling hooks only in this test executable. Production
+    # libraries are linked unchanged and contain no injection hooks.
+    target_link_options(ChannelFinTests PRIVATE
+        "-Wl,--wrap=_ZN9RcvThread12add_listenerEhP6CEventS1_"
+        "-Wl,--wrap=_ZNK6CEvent5IsSetEv")
+    add_test(NAME channel_fin_order COMMAND ChannelFinTests)
+    set_tests_properties(channel_fin_order PROPERTIES TIMEOUT 30)
+
     add_executable(SparseProtocolTests tests/sparse_protocol_test.cpp)
     target_compile_definitions(SparseProtocolTests PRIVATE PSI_MODE=2)
     target_include_directories(SparseProtocolTests PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(SparseProtocolTests PRIVATE OpenSSL::Crypto)
     add_test(NAME sparse_protocol_unit COMMAND SparseProtocolTests)
+endif()
+
+if(PSI_BUILD_REBUTTAL)
+    add_subdirectory(rebuttal)
 endif()

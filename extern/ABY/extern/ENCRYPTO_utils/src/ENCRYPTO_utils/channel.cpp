@@ -135,7 +135,12 @@ void channel::blocking_receive(uint8_t* rcvbuf, uint64_t rcvsize) {
 
 
 bool channel::is_alive() {
-	return (!(queue_empty() && m_eFin->IsSet()));
+	// The receive thread enqueues every payload before publishing FIN. Read
+	// FIN first: once it is observed, no more payload can arrive, and a fresh
+	// queue check tells us whether the consumer has drained the channel.
+	// Queue-first ordering could cache "empty", then observe FIN after the
+	// last payload was enqueued, incorrectly reporting EOF with unread data.
+	return !m_eFin->IsSet() || !queue_empty();
 }
 
 bool channel::data_available() {
