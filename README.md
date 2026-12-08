@@ -1,7 +1,7 @@
 # PSI protocol artifact
 
-This is the anonymous source artifact for *Scalable Unbalanced Private Set
-Intersection in Dense Regimes*. It contains the three
+This is the source artifact for the USENIX Security '27 paper *Scalable
+Unbalanced Private Set Intersection in Dense Regimes*. It contains the three
 prototype implementations described in the paper:
 
 | Binary | Protocol |
@@ -215,6 +215,13 @@ The snapshot contains source code and correctness checks. Historical binaries,
 private review notes, raw logs, and baseline repositories are not part of it.
 See the snapshot README for build commands and the distinction between the
 submission implementation and the later experimental variants.
+
+## Archival and citation
+
+The version of this artifact referenced in the paper's Open Science appendix
+is permanently archived on Zenodo. Each GitHub release of this repository is
+archived automatically and receives its own DOI; the Zenodo record lists all
+versions and the citation metadata.
 
 ## Scope and security notice
 
