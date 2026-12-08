@@ -68,6 +68,8 @@ def paper_columns(mode, m):
                  get("server.response_size")]
         if all(p is not None for p in parts):
             out["comm_MB"] = sum(parts)
+            # Figure 4 counts query and response ciphertexts only.
+            out["query_resp_MB"] = parts[1] + parts[2]
     elif mode == "packed":
         out["offline_s"] = None
         prep = get("server.e2e.prepare_time")
@@ -132,7 +134,7 @@ def main(argv):
 
     run_rows = []
     for (exp_id, rep), metrics in sorted(runs.items()):
-        fields = experiments.get(exp_id, [exp_id] + [""] * 8)
+        fields = experiments.get(exp_id, [exp_id] + [""] * 10)
         mode = fields[2]
         row = {"id": exp_id, "rep": rep}
         row.update(paper_columns(mode, metrics))
@@ -155,13 +157,15 @@ def main(argv):
     for row in run_rows:
         by_id.setdefault(row["id"], []).append(row)
     for exp_id, rows in by_id.items():
-        fields = experiments.get(exp_id, [exp_id] + [""] * 8)
-        fields += [""] * (9 - len(fields))
+        fields = experiments.get(exp_id, [exp_id] + [""] * 10)
+        fields += [""] * (11 - len(fields))
         entry = {
             "id": exp_id, "table": fields[1], "mode": fields[2],
             "network": fields[3], "log2_N": fields[4], "log2_NX": fields[5],
             "log2_NY": fields[6], "h": fields[7],
-            "seal_compression": fields[8], "repetitions": len(rows),
+            "seal_compression": fields[8],
+            "poly_degree": fields[9], "coeff_modulus": fields[10],
+            "repetitions": len(rows),
         }
         for key in columns[2:]:
             values = [r[key] for r in rows if isinstance(r.get(key), float)]
@@ -179,7 +183,7 @@ def main(argv):
         writer.writeheader()
         writer.writerows(summary)
 
-    shown = ["offline_s", "online_s", "total_s", "comm_MB", "he_MB", "mpc_MB",
+    shown = ["offline_s", "online_s", "total_s", "comm_MB", "query_resp_MB", "he_MB", "mpc_MB",
              "online_comm_MB", "lookup_ms", "mul_ms", "exposed_msb_ms",
              "online_total_ms"]
     print(f"Mean over repetitions (full data: {out_dir / 'summary.csv'})")

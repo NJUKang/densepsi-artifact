@@ -288,9 +288,15 @@ python3 scripts/summarize.py results/<client-dir> results/<server-dir>
   exposed MSB, and total columns are `he_online_time` (server),
   `mpc_mul_wall_time`, `exposed_mpc_time`, and `online_total_time` (client).
 
-Figure 4 rows cover `h = 2, 3, 4` with `NX = 2^24` and `NY = 2^10`. For
-`h > 4` at `D = 8192`, the release's modulus chain exceeds SEAL's 128-bit
-security bound, so SEAL rejects it.
+Figure 4 rows (`h = 2..8`, `N = 2^28, 2^30, 2^32`, `NX = 2^20`,
+`NY = 2^10`) use the parameters of that sweep: `D = 8192` with coefficient
+modulus `58,36,36,48` (`h = 2`) or `58,36,36,36,48` (`h = 3, 4`), and
+`D = 16384` with `58,36,36,36,36,48` for `h >= 5`, because the depth needed
+for `h > 4` does not fit SEAL's 128-bit bound at `D = 8192`. The matrix
+passes these chains with `--coeff-modulus` and sets `b = D`. Figure 4 plots
+the query and response ciphertexts without the relinearization keys; this is
+the `query_resp_MB` column (`comm_MB` includes the keys, as in Tables 2
+and 4).
 
 External baselines in Table 2 (PEPSI) and Table 5 (APSI, Recurrent PSI,
 CI-CM PSI) are separate public projects and are not run by these scripts.

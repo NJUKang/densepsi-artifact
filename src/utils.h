@@ -50,6 +50,11 @@ struct create_psi_params_arg {
     size_t hamming_weight;
 
     size_t poly_modulus_degree;
+
+    // Optional explicit coefficient-modulus bit sizes. Empty selects the
+    // default chain for the Hamming weight. SEAL still enforces 128-bit
+    // security for the given polynomial degree.
+    std::vector<int> coeff_modulus_bits = {};
 };
 
 #define ROLE_CLIENT 1
@@ -110,7 +115,10 @@ psi_params create_psi_params(create_psi_params_arg arg) {
         calculate_encoding_size(row_size, arg.hamming_weight);
 
     std::vector<int> ciphertext_modulus =
-        choose_ciphertext_modulus(arg.hamming_weight, arg.poly_modulus_degree);
+        arg.coeff_modulus_bits.empty()
+            ? choose_ciphertext_modulus(arg.hamming_weight,
+                                        arg.poly_modulus_degree)
+            : arg.coeff_modulus_bits;
     seal::EncryptionParameters params(seal::scheme_type::bgv);
     params.set_poly_modulus_degree(arg.poly_modulus_degree);
     params.set_coeff_modulus(seal::CoeffModulus::Create(arg.poly_modulus_degree,

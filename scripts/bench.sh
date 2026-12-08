@@ -33,11 +33,9 @@ TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-7200}"
 BIT_EXTRACTION="${BIT_EXTRACTION:-mul-msb}"
 INTERSECTION="${INTERSECTION:-103}"
 
-# Fixed parameters from Section 7.1 of the paper.
-DENSE_POLY_DEGREE=8192   # D = b = 8192
-DENSE_ADDR_BITLEN=13     # b = 2^13 bins
+# Fixed parameters from Section 7.1 of the paper. The polynomial degree D
+# (and b = D bins) and the coefficient-modulus chain come from the matrix.
 DENSE_NHASHFUNS=2        # k = 2
-SPARSE_POLY_DEGREE=16384 # D = b = 2^14
 SPARSE_NHASHFUNS=2       # k = 2
 SPARSE_EPSILON="${SPARSE_EPSILON:-0.2}"
 
@@ -103,13 +101,13 @@ selected() {
 }
 
 ROWS=()
-while IFS=$'\t' read -r id table mode net logn lognx logny weight compression; do
+while IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain; do
     [[ -z "${id}" || "${id}" == \#* ]] && continue
     selected "${id}" "${table}" || continue
     if [[ "${NETWORK}" != any && "${net}" != "${NETWORK}" ]]; then
         continue
     fi
-    ROWS+=("${id}"$'\t'"${table}"$'\t'"${mode}"$'\t'"${net}"$'\t'"${logn}"$'\t'"${lognx}"$'\t'"${logny}"$'\t'"${weight}"$'\t'"${compression:-none}")
+    ROWS+=("${id}"$'\t'"${table}"$'\t'"${mode}"$'\t'"${net}"$'\t'"${logn}"$'\t'"${lognx}"$'\t'"${logny}"$'\t'"${weight}"$'\t'"${compression:-none}"$'\t'"${degree:-default}"$'\t'"${chain:-default}")
 done < "${EXPERIMENTS}"
 
 if (( ${#ROWS[@]} == 0 )); then
@@ -118,7 +116,7 @@ if (( ${#ROWS[@]} == 0 )); then
 fi
 
 if (( LIST_ONLY )); then
-    printf 'id\ttable\tmode\tnetwork\tlog2_N\tlog2_NX\tlog2_NY\th\tseal_compression\n'
+    printf 'id\ttable\tmode\tnetwork\tlog2_N\tlog2_NX\tlog2_NY\th\tseal_compression\tpoly_degree\tcoeff_modulus\n'
     printf '%s\n' "${ROWS[@]}"
     exit 0
 fi
@@ -155,7 +153,19 @@ trap cleanup EXIT INT TERM
 # Builds the party-independent argument list for one experiment into ARGS.
 build_args() {
     local mode="$1" logn="$2" lognx="$3" logny="$4" weight="$5" compression="$6"
+    local degree="$7" chain="$8"
     local nx=$((1 << lognx)) ny=$((1 << logny))
+    if [[ "${degree}" == default ]]; then
+        if [[ "${mode}" == sparse ]]; then degree=16384; else degree=8192; fi
+    fi
+    if [[ ! "${degree}" =~ ^(4096|8192|16384|32768)$ ]]; then
+        printf 'error: unsupported poly_degree %s\n' "${degree}" >&2
+        exit 1
+    fi
+    local -a chain_args=()
+    if [[ "${chain}" != default ]]; then
+        chain_args=(--coeff-modulus "${chain}")
+    fi
     local bin_dir
     case "${compression}" in
         none) bin_dir="${BUILD_DIR}" ;;
@@ -168,12 +178,15 @@ build_args() {
                 printf 'error: dense modes support log2_N <= 32\n' >&2
                 exit 1
             fi
-            # inbitlen = addrbitlen + outbitlen - log2(k)
-            local outbitlen=$((logn - DENSE_ADDR_BITLEN + 1))
+            # b = D bins; inbitlen = addrbitlen + outbitlen - log2(k)
+            local addrbitlen
+            addrbitlen="$(awk -v d="${degree}" 'BEGIN { printf "%d", log(d) / log(2) + 0.5 }')"
+            local outbitlen=$((logn - addrbitlen + 1))
             BINARY="${bin_dir}/DensePSI"
-            ARGS=(-j "${THREADS}" -i "${logn}" -a "${DENSE_ADDR_BITLEN}"
+            ARGS=(-j "${THREADS}" -i "${logn}" -a "${addrbitlen}"
                   -o "${outbitlen}" -s "${nx}" -c "${ny}" -n "${INTERSECTION}"
-                  -p "${DENSE_POLY_DEGREE}" -h "${DENSE_NHASHFUNS}" -w "${weight}")
+                  -p "${degree}" -h "${DENSE_NHASHFUNS}" -w "${weight}"
+                  "${chain_args[@]}")
             if [[ "${mode}" == packed ]]; then
                 BINARY="${bin_dir}/DensePSI+"
                 ARGS+=(--bit-extraction "${BIT_EXTRACTION}")
@@ -182,7 +195,7 @@ build_args() {
         sparse)
             BINARY="${bin_dir}/DensePSI_sparse"
             ARGS=(-j "${THREADS}" -s "${nx}" -c "${ny}" -n "${INTERSECTION}"
-                  -e "${SPARSE_EPSILON}" -p "${SPARSE_POLY_DEGREE}"
+                  -e "${SPARSE_EPSILON}" -p "${degree}"
                   -h "${SPARSE_NHASHFUNS}" -w "${weight}"
                   --source-bitlen "${logn}")
             ;;
@@ -253,8 +266,9 @@ run_one() {
 FAILED=0
 port="${BASE_PORT}"
 for row in "${ROWS[@]}"; do
-    IFS=$'\t' read -r id table mode net logn lognx logny weight compression <<< "${row}"
-    build_args "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" "${compression}"
+    IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain <<< "${row}"
+    build_args "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" \
+        "${compression}" "${degree}" "${chain}"
     if (( ! DRY_RUN )); then
         if [[ ! -x "${BINARY}" ]]; then
             printf 'error: binary not found: %s (see README: Reproducing the paper'"'"'s measurements)\n' "${BINARY}" >&2
