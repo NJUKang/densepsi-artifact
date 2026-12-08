@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Summarize logs written by scripts/bench.sh.
+
+    python3 scripts/summarize.py RESULTS_DIR [MORE_DIRS...]
+
+For a two-machine run, pass the client's and the server's results
+directories (copy one to the other host first); logs are matched by
+experiment id and repetition.
+
+Writes runs.csv (one row per repetition, every metric the binaries print)
+and summary.csv (arithmetic mean over repetitions) into the first
+directory, and prints the paper-facing columns for each experiment.
+Times are in seconds and communication in MB (10^6 bytes), as in the paper.
+"""
+
+import csv
+import re
+import statistics
+import sys
+from pathlib import Path
+
+ANALYSIS_LINE = re.compile(r"^\s+([a-z_]+)\s+=\s+(-?[0-9.eE+-]+)\s*(ms|MB)?\s*$")
+KV_PAIR = re.compile(r"([a-z_0-9]+)=(-?[0-9.eE+-]+)(?=\s|$)")
+REP_LOG = re.compile(r"^rep(\d+)-(server|client)\.log$")
+
+
+def parse_log(path):
+    """Returns {metric: value} with metrics prefixed by the role."""
+    role = REP_LOG.match(path.name).group(2)
+    metrics = {}
+    in_analysis = False
+    for line in path.read_text(errors="replace").splitlines():
+        if line.strip() == "Analysis":
+            in_analysis = True
+            continue
+        if line.startswith("E2E_METRICS") or line.startswith("SPARSE_COMM"):
+            tag = "e2e" if line.startswith("E2E") else "sparse_comm"
+            for key, value in KV_PAIR.findall(line):
+                metrics[f"{role}.{tag}.{key}"] = float(value)
+            continue
+        if in_analysis:
+            match = ANALYSIS_LINE.match(line)
+            if match:
+                key, value, _unit = match.groups()
+                metrics[f"{role}.{key}"] = float(value)
+        if line.startswith("intersection_count = "):
+            found, _, expected = line.split("=", 1)[1].strip().partition("/")
+            metrics["client.intersection_found"] = float(found)
+            metrics["client.intersection_expected"] = float(expected)
+    return metrics
+
+
+def paper_columns(mode, m):
+    """Derives the columns reported in the paper's tables."""
+    get = m.get
+    out = {}
+
+    def ms(key):
+        value = get(key)
+        return None if value is None else value / 1000.0
+
+    if mode == "dense":
+        out["offline_s"] = ms("server.setup_time")
+        out["online_s"] = ms("client.online_time")
+        parts = [get("client.req_relin_keys"), get("client.req_cts_size"),
+                 get("server.response_size")]
+        if all(p is not None for p in parts):
+            out["comm_MB"] = sum(parts)
+    elif mode == "packed":
+        out["offline_s"] = None
+        prep = get("server.e2e.prepare_time")
+        setup = get("server.e2e.mpc_setup_time")
+        if prep is not None and setup is not None:
+            out["offline_s"] = (prep + setup) / 1000.0
+        out["online_s"] = ms("client.e2e.online_total_time")
+        if out["offline_s"] is not None and out["online_s"] is not None:
+            out["total_s"] = out["offline_s"] + out["online_s"]
+        out["lookup_ms"] = get("server.e2e.he_online_time")
+        out["mul_ms"] = get("client.mpc_mul_wall_time")
+        out["exposed_msb_ms"] = get("client.e2e.exposed_mpc_time")
+        out["online_total_ms"] = get("client.e2e.online_total_time")
+        he = [get("client.e2e.he_comm"), get("server.e2e.he_comm")]
+        # The paper's MPC column counts ABY's setup (OT extension) and online
+        # traffic of both parties; the Base-OT payload is offline.
+        mpc = [get("client.e2e.mpc_setup_comm"), get("server.e2e.mpc_setup_comm"),
+               get("client.e2e.mpc_online_comm"), get("server.e2e.mpc_online_comm")]
+        base = [get("client.e2e.base_ot_comm"), get("server.e2e.base_ot_comm")]
+        if all(v is not None for v in he):
+            out["he_MB"] = sum(he) / 1e6
+        if all(v is not None for v in mpc):
+            out["mpc_MB"] = sum(mpc) / 1e6
+        if "he_MB" in out and "mpc_MB" in out:
+            out["online_comm_MB"] = out["he_MB"] + out["mpc_MB"]
+        if all(v is not None for v in base):
+            out["offline_comm_MB"] = sum(base) / 1e6
+    elif mode == "sparse":
+        out["offline_s"] = ms("server.setup_time")
+        out["online_s"] = ms("client.online_time")
+        wire = get("client.sparse_comm.total_wire")
+        if wire is None:
+            wire = get("server.sparse_comm.total_wire")
+        out["comm_MB"] = None if wire is None else wire / 1e6
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    dirs = [Path(a) for a in argv[1:]]
+    experiments = {}
+    runs = {}
+    for root in dirs:
+        for exp_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+            meta = exp_dir / "experiment.tsv"
+            if meta.exists():
+                fields = meta.read_text().strip().split("\t")
+                experiments[exp_dir.name] = fields
+            for log in sorted(exp_dir.iterdir()):
+                match = REP_LOG.match(log.name)
+                if not match:
+                    continue
+                key = (exp_dir.name, int(match.group(1)))
+                runs.setdefault(key, {}).update(parse_log(log))
+
+    if not runs:
+        print("no logs found", file=sys.stderr)
+        return 1
+
+    run_rows = []
+    for (exp_id, rep), metrics in sorted(runs.items()):
+        fields = experiments.get(exp_id, [exp_id, "", "", "", "", "", "", ""])
+        mode = fields[2]
+        row = {"id": exp_id, "rep": rep}
+        row.update(paper_columns(mode, metrics))
+        row.update(metrics)
+        run_rows.append(row)
+
+    out_dir = dirs[0]
+    columns = ["id", "rep"]
+    for row in run_rows:
+        for key in row:
+            if key not in columns:
+                columns.append(key)
+    with open(out_dir / "runs.csv", "w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(run_rows)
+
+    summary = []
+    by_id = {}
+    for row in run_rows:
+        by_id.setdefault(row["id"], []).append(row)
+    for exp_id, rows in by_id.items():
+        fields = experiments.get(exp_id, [exp_id, "", "", "", "", "", "", ""])
+        entry = {
+            "id": exp_id, "table": fields[1], "mode": fields[2],
+            "network": fields[3], "log2_N": fields[4], "log2_NX": fields[5],
+            "log2_NY": fields[6], "h": fields[7], "repetitions": len(rows),
+        }
+        for key in columns[2:]:
+            values = [r[key] for r in rows if isinstance(r.get(key), float)]
+            if values:
+                entry[key] = statistics.fmean(values)
+        summary.append(entry)
+
+    sum_columns = []
+    for entry in summary:
+        for key in entry:
+            if key not in sum_columns:
+                sum_columns.append(key)
+    with open(out_dir / "summary.csv", "w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=sum_columns)
+        writer.writeheader()
+        writer.writerows(summary)
+
+    shown = ["offline_s", "online_s", "total_s", "comm_MB", "he_MB", "mpc_MB",
+             "online_comm_MB", "lookup_ms", "mul_ms", "exposed_msb_ms",
+             "online_total_ms"]
+    print(f"Mean over repetitions (full data: {out_dir / 'summary.csv'})")
+    for entry in summary:
+        parts = [f"{k}={entry[k]:.2f}" for k in shown if k in entry]
+        print(f"  {entry['id']:<28} n={entry['repetitions']} " + " ".join(parts))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
