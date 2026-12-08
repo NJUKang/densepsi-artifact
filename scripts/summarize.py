@@ -60,8 +60,10 @@ def paper_columns(mode, m):
         return None if value is None else value / 1000.0
 
     if mode == "dense":
+        # Server-side means, as in Tables 2 and 3.
         out["offline_s"] = ms("server.setup_time")
-        out["online_s"] = ms("client.online_time")
+        out["online_s"] = ms("server.online_time")
+        out["client_online_s"] = ms("client.online_time")
         parts = [get("client.req_relin_keys"), get("client.req_cts_size"),
                  get("server.response_size")]
         if all(p is not None for p in parts):
@@ -95,7 +97,8 @@ def paper_columns(mode, m):
             out["offline_comm_MB"] = sum(base) / 1e6
     elif mode == "sparse":
         out["offline_s"] = ms("server.setup_time")
-        out["online_s"] = ms("client.online_time")
+        out["online_s"] = ms("server.online_time")
+        out["client_online_s"] = ms("client.online_time")
         wire = get("client.sparse_comm.total_wire")
         if wire is None:
             wire = get("server.sparse_comm.total_wire")
@@ -129,7 +132,7 @@ def main(argv):
 
     run_rows = []
     for (exp_id, rep), metrics in sorted(runs.items()):
-        fields = experiments.get(exp_id, [exp_id, "", "", "", "", "", "", ""])
+        fields = experiments.get(exp_id, [exp_id] + [""] * 8)
         mode = fields[2]
         row = {"id": exp_id, "rep": rep}
         row.update(paper_columns(mode, metrics))
@@ -152,11 +155,13 @@ def main(argv):
     for row in run_rows:
         by_id.setdefault(row["id"], []).append(row)
     for exp_id, rows in by_id.items():
-        fields = experiments.get(exp_id, [exp_id, "", "", "", "", "", "", ""])
+        fields = experiments.get(exp_id, [exp_id] + [""] * 8)
+        fields += [""] * (9 - len(fields))
         entry = {
             "id": exp_id, "table": fields[1], "mode": fields[2],
             "network": fields[3], "log2_N": fields[4], "log2_NX": fields[5],
-            "log2_NY": fields[6], "h": fields[7], "repetitions": len(rows),
+            "log2_NY": fields[6], "h": fields[7],
+            "seal_compression": fields[8], "repetitions": len(rows),
         }
         for key in columns[2:]:
             values = [r[key] for r in rows if isinstance(r.get(key), float)]

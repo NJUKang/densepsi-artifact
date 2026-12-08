@@ -23,6 +23,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
+# Build with PSI_SEAL_COMPRESSION=zstd, used for rows whose last column is zstd.
+ZSTD_BUILD_DIR="${ZSTD_BUILD_DIR:-${ROOT_DIR}/build-zstd}"
 EXPERIMENTS="${EXPERIMENTS:-${ROOT_DIR}/bench/experiments.tsv}"
 THREADS="${THREADS:-32}"
 REPETITIONS="${REPETITIONS:-3}"
@@ -101,13 +103,13 @@ selected() {
 }
 
 ROWS=()
-while IFS=$'\t' read -r id table mode net logn lognx logny weight; do
+while IFS=$'\t' read -r id table mode net logn lognx logny weight compression; do
     [[ -z "${id}" || "${id}" == \#* ]] && continue
     selected "${id}" "${table}" || continue
     if [[ "${NETWORK}" != any && "${net}" != "${NETWORK}" ]]; then
         continue
     fi
-    ROWS+=("${id}"$'\t'"${table}"$'\t'"${mode}"$'\t'"${net}"$'\t'"${logn}"$'\t'"${lognx}"$'\t'"${logny}"$'\t'"${weight}")
+    ROWS+=("${id}"$'\t'"${table}"$'\t'"${mode}"$'\t'"${net}"$'\t'"${logn}"$'\t'"${lognx}"$'\t'"${logny}"$'\t'"${weight}"$'\t'"${compression:-none}")
 done < "${EXPERIMENTS}"
 
 if (( ${#ROWS[@]} == 0 )); then
@@ -116,7 +118,7 @@ if (( ${#ROWS[@]} == 0 )); then
 fi
 
 if (( LIST_ONLY )); then
-    printf 'id\ttable\tmode\tnetwork\tlog2_N\tlog2_NX\tlog2_NY\th\n'
+    printf 'id\ttable\tmode\tnetwork\tlog2_N\tlog2_NX\tlog2_NY\th\tseal_compression\n'
     printf '%s\n' "${ROWS[@]}"
     exit 0
 fi
@@ -152,8 +154,14 @@ trap cleanup EXIT INT TERM
 
 # Builds the party-independent argument list for one experiment into ARGS.
 build_args() {
-    local mode="$1" logn="$2" lognx="$3" logny="$4" weight="$5"
+    local mode="$1" logn="$2" lognx="$3" logny="$4" weight="$5" compression="$6"
     local nx=$((1 << lognx)) ny=$((1 << logny))
+    local bin_dir
+    case "${compression}" in
+        none) bin_dir="${BUILD_DIR}" ;;
+        zstd) bin_dir="${ZSTD_BUILD_DIR}" ;;
+        *) printf 'error: unknown seal_compression %s\n' "${compression}" >&2; exit 1 ;;
+    esac
     case "${mode}" in
         dense|packed)
             if (( logn > 32 )); then
@@ -162,17 +170,17 @@ build_args() {
             fi
             # inbitlen = addrbitlen + outbitlen - log2(k)
             local outbitlen=$((logn - DENSE_ADDR_BITLEN + 1))
-            BINARY="${BUILD_DIR}/DensePSI"
+            BINARY="${bin_dir}/DensePSI"
             ARGS=(-j "${THREADS}" -i "${logn}" -a "${DENSE_ADDR_BITLEN}"
                   -o "${outbitlen}" -s "${nx}" -c "${ny}" -n "${INTERSECTION}"
                   -p "${DENSE_POLY_DEGREE}" -h "${DENSE_NHASHFUNS}" -w "${weight}")
             if [[ "${mode}" == packed ]]; then
-                BINARY="${BUILD_DIR}/DensePSI+"
+                BINARY="${bin_dir}/DensePSI+"
                 ARGS+=(--bit-extraction "${BIT_EXTRACTION}")
             fi
             ;;
         sparse)
-            BINARY="${BUILD_DIR}/DensePSI_sparse"
+            BINARY="${bin_dir}/DensePSI_sparse"
             ARGS=(-j "${THREADS}" -s "${nx}" -c "${ny}" -n "${INTERSECTION}"
                   -e "${SPARSE_EPSILON}" -p "${SPARSE_POLY_DEGREE}"
                   -h "${SPARSE_NHASHFUNS}" -w "${weight}"
@@ -245,18 +253,18 @@ run_one() {
 FAILED=0
 port="${BASE_PORT}"
 for row in "${ROWS[@]}"; do
-    IFS=$'\t' read -r id table mode net logn lognx logny weight <<< "${row}"
-    build_args "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}"
+    IFS=$'\t' read -r id table mode net logn lognx logny weight compression <<< "${row}"
+    build_args "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" "${compression}"
     if (( ! DRY_RUN )); then
         if [[ ! -x "${BINARY}" ]]; then
-            printf 'error: binary not found: %s (run scripts/build.sh)\n' "${BINARY}" >&2
+            printf 'error: binary not found: %s (see README: Reproducing the paper'"'"'s measurements)\n' "${BINARY}" >&2
             exit 1
         fi
         mkdir -p "${RESULTS_DIR}/${id}"
         printf '%s\n' "${row}" > "${RESULTS_DIR}/${id}/experiment.tsv"
     fi
-    printf '[run] %s (%s, %s, N=2^%s, NX=2^%s, NY=2^%s, h=%s)\n' \
-        "${id}" "${table}" "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}"
+    printf '[run] %s (%s, %s, N=2^%s, NX=2^%s, NY=2^%s, h=%s, SEAL compression %s)\n' \
+        "${id}" "${table}" "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" "${compression}"
     for ((rep = 1; rep <= REPETITIONS; ++rep)); do
         # Ports advance identically on both hosts in a two-machine run.
         # DensePSI+ also uses port+1 for ABY.

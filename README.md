@@ -47,6 +47,7 @@ Required system environment:
 - a C++20 compiler (GCC 11 or newer is recommended)
 - OpenMP
 - OpenSSL development headers
+- zstd development headers (only for the compressed DensePSI benchmark build)
 - GMP/GMPXX development headers
 - Boost System and Boost Thread development headers (Boost 1.66 or newer)
 - Bash and GNU coreutils (for the helper scripts); Python 3 for
@@ -207,6 +208,20 @@ each intersection, and keeps all logs. `scripts/summarize.py` then writes
 means), and prints the paper-facing columns: offline/online time in seconds
 and communication in MB (10^6 bytes).
 
+The DensePSI rows (Tables 2 and 4, Figure 4) report communication with
+SEAL's zstd serialization compression; the DensePSI+ and SparsePSI rows were
+measured without compression. Build both variants once; each row names the
+one it uses in its last column:
+
+```sh
+sudo apt-get install --no-install-recommends libzstd-dev
+./scripts/build.sh                                      # build/, no compression
+PSI_SEAL_COMPRESSION=zstd BUILD_DIR="$PWD/build-zstd" ./scripts/build.sh
+```
+
+`PSI_SEAL_COMPRESSION` (`none`, `zstd`, or `zlib`) links SEAL against the
+system library; nothing is downloaded.
+
 ```sh
 scripts/bench.sh --list all            # show the matrix
 scripts/bench.sh --dry-run table2      # print the exact commands
@@ -219,7 +234,7 @@ A selector is a table name (`table2` ... `table6`, `fig4`), a row id, or
 Overrides: `THREADS` (default `32`), `REPETITIONS` (default `3`), `PORT`
 (default `20000`), `TIMEOUT_SECONDS` (default `7200`), `BIT_EXTRACTION`,
 `INTERSECTION` (default `103`), `SPARSE_EPSILON` (default `0.2`),
-`BUILD_DIR`, `RESULTS_DIR` (default `results/<timestamp>-<role>`), and
+`BUILD_DIR`, `ZSTD_BUILD_DIR` (default `build-zstd`), `RESULTS_DIR` (default `results/<timestamp>-<role>`), and
 `EXPERIMENTS` (an alternative matrix file in the same format).
 
 The largest rows (`NX = 2^30`) need a server with memory comparable to the
@@ -261,9 +276,9 @@ python3 scripts/summarize.py results/<client-dir> results/<server-dir>
 
 ### Metric mapping
 
-- DensePSI: offline = server `setup_time`; online = client `online_time`;
+- DensePSI: offline = server `setup_time`; online = server `online_time`;
   communication = relinearization keys + query ciphertexts + response.
-- SparsePSI: offline = server Cuckoo-table `setup_time`; online = client
+- SparsePSI: offline = server Cuckoo-table `setup_time`; online = server
   `online_time`; communication = `total_wire` (public seed, three requests
   and responses, framing).
 - DensePSI+: offline = server HE preparation + MPC connection and Base OT;
@@ -272,6 +287,10 @@ python3 scripts/summarize.py results/<client-dir> results/<server-dir>
   offline communication = the Base-OT payload. Table 6's lookup, MUL,
   exposed MSB, and total columns are `he_online_time` (server),
   `mpc_mul_wall_time`, `exposed_mpc_time`, and `online_total_time` (client).
+
+Figure 4 rows cover `h = 2, 3, 4` with `NX = 2^24` and `NY = 2^10`. For
+`h > 4` at `D = 8192`, the release's modulus chain exceeds SEAL's 128-bit
+security bound, so SEAL rejects it.
 
 External baselines in Table 2 (PEPSI) and Table 5 (APSI, Recurrent PSI,
 CI-CM PSI) are separate public projects and are not run by these scripts.
