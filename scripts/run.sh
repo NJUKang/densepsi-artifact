@@ -159,7 +159,7 @@ run_dense() {
 }
 
 run_packed() {
-    run_pair "DensePSI+ (${BIT_EXTRACTION})" "${BUILD_DIR}/DensePSI+" \
+    run_pair "DensePSI+" "${BUILD_DIR}/DensePSI+" \
         "${DENSE_INTERSECTION}" "${NEXT_PORT}" \
         -j "${THREADS}" -i "${DENSE_IN_BITLEN}" \
         -a "${DENSE_ADDR_BITLEN}" -o "${DENSE_OUT_BITLEN}" \

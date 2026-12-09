@@ -37,7 +37,7 @@ binary:
 
 ```text
 [ok] DensePSI: intersection_count = 8/8
-[ok] DensePSI+ (mul-msb): intersection_count = 8/8
+[ok] DensePSI+: intersection_count = 8/8
 [ok] SparsePSI: intersection_count = 8/8
 ```
 

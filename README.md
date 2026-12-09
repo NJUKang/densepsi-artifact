@@ -54,7 +54,7 @@ loopback and checks the intersection:
 ```sh
 $ ./scripts/run.sh all
 [ok] DensePSI: intersection_count = 8/8
-[ok] DensePSI+ (mul-msb): intersection_count = 8/8
+[ok] DensePSI+: intersection_count = 8/8
 [ok] SparsePSI: intersection_count = 8/8
 ```
 
