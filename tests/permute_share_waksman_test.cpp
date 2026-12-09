@@ -1,3 +1,5 @@
+// [Rebuttal, Nov 2026] Test added during the rebuttal: exhaustive and random
+// Waksman routing, and masked evaluation of the network.
 #include "waksman.h"
 int main(){
     ps::Rng rng;size_t cases=0;

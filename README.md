@@ -1,14 +1,18 @@
-# PSI protocol artifact
+# Scalable Unbalanced Private Set Intersection in Dense Regimes
 
-This is the anonymous source artifact for *Scalable Unbalanced Private Set
-Intersection in Dense Regimes*. It contains the three
-prototype implementations described in the paper:
+This is the source artifact for the paper *Scalable Unbalanced Private Set
+Intersection in Dense Regimes* (USENIX Security '27) by Kang Liu, Qizhi Zhang,
+Jiangnan Luo, Quanwei Cai, Yu Lin, Jue Hong, Yuan Zhang, Ye Wu, and Sheng
+Zhong (State Key Laboratory for Novel Software Technology, Nanjing University,
+and ByteDance). It contains the prototype implementations described in the
+paper:
 
 | Binary | Protocol |
 | --- | --- |
 | `DensePSI` | Dense-universe indexed PSI |
 | `DensePSI+` | Packed DensePSI with private bit extraction |
 | `DensePSI_sparse` | Sparse/compressed extension |
+| `SparsePSI_PermuteShare` | Sparse extension with the PermuteShare output phase (added during the rebuttal, see below) |
 
 The package contains source code only. It intentionally excludes generated
 binaries, build directories, experiment logs, result tables, private datasets,
@@ -91,8 +95,9 @@ The equivalent direct commands are:
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4 \
-  --target DensePSI DensePSI+ DensePSI_sparse
-cmake --build build --parallel 4 --target SparseProtocolTests CryptoHashTests ChannelFinTests
+  --target DensePSI DensePSI+ DensePSI_sparse SparsePSI_PermuteShare
+cmake --build build --parallel 4 --target SparseProtocolTests CryptoHashTests ChannelFinTests \
+  PermuteShareWaksmanTests PermuteShareFloodBoundsTests PermuteShareHEBoundTests PermuteShareOSNTests
 ctest --test-dir build --output-on-failure
 ```
 
@@ -136,8 +141,9 @@ DensePSI and DensePSI+ parameters can be changed with
 archive path to both local roles. SparsePSI fixes the downstream Cuckoo choice
 count to `k=2` and jointly routes all candidates into three lookup executions.
 Its validated HE parameter set requires Hamming weight `2` and polynomial
-modulus degree `16384`; the binary rejects other values instead of silently
-using an unvalidated modulus chain.
+modulus degree `16384` (degree `32768` is also accepted, only for the
+debug-only noise audit added during the rebuttal); the binary rejects other
+values instead of silently using an unvalidated modulus chain.
 
 After its local input is fixed, the SparsePSI server samples the three
 affine-fingerprint coefficients, a 256-bit compression-location seed, and a
@@ -313,6 +319,10 @@ CI-CM PSI) are separate public projects and are not run by these scripts.
 ## Layout
 
 - `src/`: protocol implementation and executable driver
+- `src/permute_share/`: PermuteShare output phase for SparsePSI (OSN,
+  Waksman network, flooding bounds) and its driver
+- `src/circuit_privacy.h`: public-bound response flooding for DensePSI(+)
+- `tests/`: unit and regression tests run by `ctest`
 - `extern/`: complete vendored cryptographic dependencies
 - `scripts/build.sh`: offline configuration and build entry point
 - `scripts/run.sh`: parameterized two-party local runner
@@ -320,22 +330,64 @@ CI-CM PSI) are separate public projects and are not run by these scripts.
 - `scripts/bench.sh`: benchmark runner (loopback or two machines)
 - `scripts/netem.sh`: LAN/WAN network emulation with `tc`/`netem`
 - `scripts/summarize.py`: per-run and mean result tables from benchmark logs
+- `scripts/check_extensions.py`: loopback checks for the rebuttal additions
 - `DEPENDENCIES.lock`: upstream dependency revisions
 - `THIRD_PARTY_NOTICES.md`: dependency and license locations
 
-## November rebuttal source snapshot
+## Additions from the rebuttal (November 2026)
 
-The latest experimental implementations are preserved in [`rebuttal/`](rebuttal/README.md).
-They include the DensePSI circuit-privacy experiments and the SparsePSI
-PermuteShare implementation used in the November 8–9 experiments. They have
-separate build targets, so the submission drivers above retain their parameter
-and measurement conventions. Both sets of targets use the repaired vendored
-Base-OT hashing and channel FIN handling.
+Code added during the rebuttal is part of the main sources. Every such
+addition is marked with a `[Rebuttal, Nov 2026]` comment that states its
+purpose. All additions are off by default or are extra correctness checks, so
+the commands above keep the parameters and measurement conventions of the
+paper's tables. The rebuttal additions are:
 
-The snapshot contains source code and correctness checks. Historical binaries,
-private review notes, raw logs, and baseline repositories are not part of it.
-See the snapshot README for build commands and the distinction between the
-submission implementation and the later experimental variants.
+- **SparsePSI with PermuteShare** (`SparsePSI_PermuteShare`,
+  `src/permute_share/`): fresh oblivious switching network over a Waksman
+  network with IKNP OT, additive masking of the lookup, and response flooding
+  sized from public noise bounds. Usage:
+  `SparsePSI_PermuteShare server|client nx_exp ny_exp port seedfile intersection`
+  with `18 <= nx_exp <= 28` and `10 <= ny_exp <= 12`. Set `PS_REBALANCED=1`
+  for the rebalanced modulus chain used by the flooded experiments; an
+  insufficient public flooding bound is rejected before the protocol starts.
+  `PS_HOST` (default loopback) names the server. The driver fixes 32 HE
+  threads.
+- **Circuit privacy for DensePSI and DensePSI+** (`src/circuit_privacy.h`):
+  with `REBUTTAL_CP=1` the client also sends its public key and the server
+  floods the response with noise derived from a public worst-case bound. The
+  bound must fit the modulus chain, for example `-p 16384` for the default
+  DensePSI parameters; otherwise both roles stop before the protocol starts.
+- **Selector ablations** (DensePSI and DensePSI+): `-w 1` uses one-hot
+  selectors without ciphertext products, and `REBUTTAL_NO_REUSE=1` recovers
+  every selector with its own product tree. The server prints a
+  `SELECTOR_METRICS` line. `REBUTTAL_MATCH_CHAIN=1` keeps the Table 5 chain at
+  degree 8192 for all weights, and `REBUTTAL_CHAIN=b1,b2,...` sets the chain's
+  prime sizes explicitly (`--coeff-modulus`, used by the benchmark scripts,
+  takes precedence over both).
+- **Wide identifiers**: DensePSI and DensePSI+ accept input domains of up to
+  36 bits (`-i`); synthetic inputs then span the full domain, and the client
+  adds a negative that shares its low 32 bits with a positive.
+- **Correctness and metrics**: exact per-lane membership checks in DensePSI
+  and DensePSI+ (`exact_lane_check=`), an exact per-element check in
+  SparsePSI, a SEAL 128-bit security check, and an `E2E_METRICS` line for
+  DensePSI.
+- **SparsePSI parameter options**: `REVIEW_BETA=2|3` sets the number of query
+  executions (default 3), and degree `32768` is accepted for the debug-only
+  noise audit (`AUDIT_DIR`, see `src/audit_noise.h`).
+
+To check them on loopback after building:
+
+```sh
+ctest --test-dir build --output-on-failure
+python3 scripts/check_extensions.py --build-dir build
+```
+
+`--mode dense|packed|selector|flooding|sparse|osn` runs one check; `--port`
+and `--timeout` set the first port and the per-pair timeout. The checks do
+not measure flooding overhead or reproduce the large benchmark profiles.
+Measurements with flooding or PermuteShare are later than, and must be
+distinguished from, the earlier paper tables, which omit response-side
+flooding.
 
 ## Scope and security notice
 
@@ -343,3 +395,25 @@ This is a research prototype intended to reproduce the paper's algorithms and
 measurements. It is not hardened for production deployment. The reported
 arithmetic pipelines have the limitations stated in the paper, including the
 scheme-dependent circuit-privacy requirement.
+
+## License
+
+The license for the artifact's own code has not been decided yet. The
+vendored dependencies in `extern/` keep their own licenses, listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+## Citation
+
+If you use this artifact, please cite the paper (see also
+[`CITATION.cff`](CITATION.cff)):
+
+```bibtex
+@inproceedings{liu2027scalable,
+  title     = {Scalable Unbalanced Private Set Intersection in Dense Regimes},
+  author    = {Liu, Kang and Zhang, Qizhi and Luo, Jiangnan and Cai, Quanwei and
+               Lin, Yu and Hong, Jue and Zhang, Yuan and Wu, Ye and Zhong, Sheng},
+  booktitle = {36th USENIX Security Symposium (USENIX Security 27)},
+  year      = {2027},
+  publisher = {USENIX Association}
+}
+```

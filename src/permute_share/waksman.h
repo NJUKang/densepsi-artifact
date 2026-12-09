@@ -1,4 +1,6 @@
 #pragma once
+// [Rebuttal, Nov 2026] PermuteShare, added during the rebuttal: Waksman
+// permutation network for arbitrary n, used by the oblivious switching network.
 #include "ps_common.h"
 #include <array>
 #include <queue>

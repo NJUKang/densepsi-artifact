@@ -9,6 +9,10 @@
 #include "cuckoo_hashing.h"
 #include "defines.h"
 #include "utils.h"
+// [Rebuttal, Nov 2026] Noise-audit hooks (enabled only by AUDIT_DIR) and the
+// scaled seeded fingerprint encryption used by SparsePSI + PermuteShare.
+#include "audit_noise.h"
+#include "permute_share/flood.h"
 
 #if PSI_MODE_2PARTY
 #include "mul_msb.h"
@@ -21,6 +25,9 @@ struct client_ctx {
 #if PSI_MODE_2PARTY
     std::vector<uint16_t> client_multiplier_m;
     std::vector<uint16_t> client_bit;
+    // [Rebuttal, Nov 2026] Per-lane membership bits kept for the exact
+    // lane-by-lane correctness check in main.cpp.
+    std::vector<uint8_t> measured_bits;
 #endif
     std::vector<uint32_t> indexes_table;
 };
@@ -42,7 +49,8 @@ client_ctx prepare_client(psi_params &params) {
 
 psi_request_ctx
 client_make_request(client_ctx &client, const psi_params &params,
-                    psi_analysis &analysis, const std::span<uint32_t> &elements,
+                    psi_analysis &analysis,
+                    const std::span<psi_element_t> &elements,
                     const std::span<additional_data> &datas = {}
 #if PSI_MODE_SPARSE
                     , const std::span<const cuckoo_hash_entry>
@@ -54,6 +62,9 @@ client_make_request(client_ctx &client, const psi_params &params,
                           {}
 #endif
                     , bool include_relin_keys = true
+                    // [Rebuttal, Nov 2026] PermuteShare: correction factor for
+                    // the scaled seeded fingerprint ciphertext (1 = unchanged).
+                    , uint64_t fingerprint_correction = 1
                     ) {
     // SEAL
     seal::Encryptor encryptor(params.context, client.secret_key);
@@ -91,8 +102,12 @@ client_make_request(client_ctx &client, const psi_params &params,
 
     std::vector<std::vector<uint64_t>> client_data(
         2 * params.encoding_size, std::vector<uint64_t>(params.nbins, 0));
-    std::vector<uint64_t> cwcode_table = compute_const_weight_looking_up_table(
-        params.encoding_size, params.weight);
+    // [Rebuttal, Nov 2026] Selector ablation: hamming weight 1 is a plain
+    // one-hot selector and needs no constant-weight code table.
+    std::vector<uint64_t> cwcode_table;
+    if (params.weight != 1)
+        cwcode_table = compute_const_weight_looking_up_table(
+            params.encoding_size, params.weight);
 
 #if PSI_MODE_2PARTY
     std::vector<uint16_t> client_multiplier_m(
@@ -113,12 +128,20 @@ client_make_request(client_ctx &client, const psi_params &params,
             MulMsbBitExtraction::MultiplierForBit(position);
         client_bit[i] = 1 << position;
 
-        uint64_t row = cwcode_table[index / params.col_size];
-        uint64_t col = cwcode_table[index % params.col_size];
+        const uint64_t logical_index = index;
 #else
-        uint64_t row = cwcode_table[cuckoo_hash_table[i] / params.col_size];
-        uint64_t col = cwcode_table[cuckoo_hash_table[i] % params.col_size];
+        const uint64_t logical_index = cuckoo_hash_table[i];
 #endif
+        // [Rebuttal, Nov 2026] Selector ablation (hamming weight 1): set the
+        // one-hot row and column positions directly.
+        if (params.weight == 1) {
+            client_data[logical_index / params.col_size][i] = 1;
+            client_data[params.encoding_size +
+                        logical_index % params.col_size][i] = 1;
+            continue;
+        }
+        uint64_t row = cwcode_table[logical_index / params.col_size];
+        uint64_t col = cwcode_table[logical_index % params.col_size];
 
         for (int j = 0; j < params.encoding_size; j++) {
             client_data[j][i] = (row >> j) & 1;
@@ -141,6 +164,14 @@ client_make_request(client_ctx &client, const psi_params &params,
     size_t relin_size = 0;
     size_t cts_size = 0;
 
+    // [Rebuttal, Nov 2026] Circuit-privacy experiment (REBUTTAL_CP=1): send
+    // the public key so the server can flood the response; see
+    // circuit_privacy.h. Its bytes are counted as query ciphertext traffic.
+    if (std::getenv("REBUTTAL_CP")) {
+        const auto bytes = client.public_key.save(stream);
+        cts_size += bytes;
+        std::cout << "CP_PUBLIC_KEY_BYTES " << bytes << std::endl;
+    }
     if (include_relin_keys)
         relin_size += client.relin_keys.save(stream);
     for (int i = 0; i < 2 * params.encoding_size; i++) {
@@ -151,7 +182,15 @@ client_make_request(client_ctx &client, const psi_params &params,
 #if PSI_MODE_SPARSE
     seal::Plaintext fp;
     encoder.encode(fingerprint_table, fp);
-    cts_size += encryptor.encrypt_symmetric(fp).save(stream);
+    // [Rebuttal, Nov 2026] PermuteShare aligns the fingerprint ciphertext's
+    // correction factor with the lookup output before flooding.
+    if (fingerprint_correction == 1)
+        cts_size += encryptor.encrypt_symmetric(fp).save(stream);
+    else {
+        auto adjusted = ps::encrypt_scaled_seeded(fp, fingerprint_correction,
+                                                 params.context, client.secret_key);
+        cts_size += adjusted.save(stream, seal::compr_mode_type::none);
+    }
 #endif
 
     analysis.req_relin_size += relin_size;
@@ -173,6 +212,10 @@ std::vector<uint64_t> client_analyze_response_noaby(const client_ctx &client,
 
     // unpack
     ct.load(params.context, stream);
+    // [Rebuttal, Nov 2026] Noise audit of the response stages; a no-op unless
+    // AUDIT_DIR is set (debug only, never set by the provided scripts).
+    audit_lookup_stages(ct, params.context, client.secret_key,
+                        client.public_key);
 
     // check if noise overflows
     auto noise_budget = decryptor.invariant_noise_budget(ct);
@@ -191,7 +234,7 @@ std::vector<uint64_t> client_analyze_response_noaby(const client_ctx &client,
 
 #if PSI_MODE_2PARTY
 size_t client_analyze_response_mul_msb(
-    const client_ctx &client, const psi_params &params,
+    client_ctx &client, const psi_params &params,
     std::stringstream &stream, psi_analysis &analysis,
     MulMsbBitExtraction &bit_extractor,
     std::future<MulProductShares> &mul_future) {
@@ -257,6 +300,8 @@ size_t client_analyze_response_mul_msb(
         if (bit)
             ++count;
     }
+    // [Rebuttal, Nov 2026] Keep the lane bits for the exact correctness check.
+    client.measured_bits = std::move(result.result_bits);
     return count;
 }
 #endif

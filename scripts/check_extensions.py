@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Check the preserved rebuttal sources with separate loopback processes."""
+"""Loopback checks for the code added during the November 2026 rebuttal.
+
+[Rebuttal, Nov 2026] Starts separate server/client processes on loopback and
+checks: DensePSI and DensePSI+ with exact per-lane membership, the selector
+ablations (hamming weight 1 and REBUTTAL_NO_REUSE=1), DensePSI with
+public-bound response flooding (REBUTTAL_CP=1), SparsePSI with the
+PermuteShare output phase (matches and cross-party byte accounting), and the
+OSN output shares against the client's permutation.
+"""
 
 import argparse
 import os
@@ -47,18 +55,44 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def dense_pair(binary, port, directory, env, timeout, weight="4",
+               degree="8192"):
+    common = [str(binary), "-j", "4", "-i", "24", "-a", "13",
+              "-o", "12", "-s", "4096", "-c", "32", "-n", "8",
+              "-p", degree, "-h", "2", "-w", weight,
+              "-A", "127.0.0.1", "-P", str(port)]
+    return run_pair(common + ["-S"], common + ["-C"], directory, env, timeout)
+
+
 def check(mode, build, port, directory, env, timeout):
     if mode in ("dense", "packed"):
-        binary = build / ("RebuttalDensePSI+" if mode == "packed" else "RebuttalDensePSI")
-        common = [str(binary), "-j", "4", "-i", "24", "-a", "13",
-                  "-o", "12", "-s", "4096", "-c", "32", "-n", "8",
-                  "-p", "8192", "-h", "2", "-w", "4",
-                  "-A", "127.0.0.1", "-P", str(port)]
-        _, client = run_pair(common + ["-S"], common + ["-C"], directory,
-                             env, timeout)
+        binary = build / ("DensePSI+" if mode == "packed" else "DensePSI")
+        _, client = dense_pair(binary, port, directory, env, timeout)
         require("intersection_count = 8/8" in client, "dense intersection mismatch")
+        require("exact_lane_check=" in client, "missing exact lane check")
+    elif mode == "selector":
+        # Hamming weight 1 (one-hot selectors), then weight 4 without reuse.
+        server, client = dense_pair(build / "DensePSI", port, directory, env,
+                                    timeout, weight="1")
+        require("intersection_count = 8/8" in client, "weight-1 intersection mismatch")
+        require("SELECTOR_METRICS recovery_ms=0 ctct=0" in server,
+                "weight-1 selector metrics missing")
+        no_reuse = dict(env, REBUTTAL_NO_REUSE="1")
+        server, client = dense_pair(build / "DensePSI", port, directory,
+                                    no_reuse, timeout)
+        require("intersection_count = 8/8" in client, "no-reuse intersection mismatch")
+        require("SELECTOR_METRICS" in server, "no-reuse selector metrics missing")
+    elif mode == "flooding":
+        # Public-bound response flooding. The degree-8192 chain is too short
+        # for the public bound, so this check uses degree 16384.
+        flood = dict(env, REBUTTAL_CP="1")
+        server, client = dense_pair(build / "DensePSI", port, directory, flood,
+                                    timeout, degree="16384")
+        require("intersection_count = 8/8" in client, "flooded intersection mismatch")
+        require("exact_lane_check=" in client, "missing exact lane check")
+        require("CP_FLOOD ms=" in server, "server did not flood the response")
     elif mode == "sparse":
-        binary = str(build / "RebuttalSparsePSI")
+        binary = str(build / "SparsePSI_PermuteShare")
         common = ["18", "10", str(port), str(directory / "seed.bin"), "103"]
         logs = run_pair([binary, "server", *common], [binary, "client", *common],
                         directory, env, timeout)
@@ -75,7 +109,7 @@ def check(mode, build, port, directory, env, timeout):
                     f"{phase}: client-to-server byte accounting mismatch")
     else:
         n = 1024
-        binary = str(build / "RebuttalOSNTests")
+        binary = str(build / "PermuteShareOSNTests")
         server_file, client_file = directory / "server.bin", directory / "client.bin"
         run_pair([binary, "server", str(n), str(port), str(server_file)],
                  [binary, "client", str(n), str(port), str(client_file)],
@@ -94,20 +128,24 @@ def check(mode, build, port, directory, env, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path,
-                        default=Path(__file__).resolve().parents[1] / "build/rebuttal")
-    parser.add_argument("--mode", choices=("all", "dense", "packed", "sparse", "osn"),
+                        default=Path(__file__).resolve().parents[1] / "build")
+    parser.add_argument("--mode", choices=("all", "dense", "packed", "selector",
+                                           "flooding", "sparse", "osn"),
                         default="all")
     parser.add_argument("--port", type=int, default=28760)
     parser.add_argument("--timeout", type=int, default=240)
     args = parser.parse_args()
     if not 1024 <= args.port <= 65527 or args.timeout <= 0:
         parser.error("port must be 1024..65527 and timeout must be positive")
-    modes = ("dense", "packed", "sparse", "osn") if args.mode == "all" else (args.mode,)
+    modes = (("dense", "packed", "selector", "flooding", "sparse", "osn")
+             if args.mode == "all" else (args.mode,))
     env = dict(os.environ)
-    for key in ("AUDIT_DIR", "REBUTTAL_CP", "PS_HOST"):
+    for key in ("AUDIT_DIR", "REBUTTAL_CP", "REBUTTAL_NO_REUSE",
+                "REBUTTAL_CHAIN", "REBUTTAL_MATCH_CHAIN", "REVIEW_BETA",
+                "PS_HOST"):
         env.pop(key, None)
     env["PS_REBALANCED"] = "1"
-    with tempfile.TemporaryDirectory(prefix="psi-rebuttal-check-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="psi-extension-check-") as temporary:
         for index, mode in enumerate(modes):
             directory = Path(temporary) / mode
             directory.mkdir()

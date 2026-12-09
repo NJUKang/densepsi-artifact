@@ -1,6 +1,9 @@
-// Private, two-process rebuttal prototype. No plaintext shares or keys are exported.
+// [Rebuttal, Nov 2026] SparsePSI_PermuteShare driver, added during the
+// rebuttal. Runs SparsePSI with fresh OSN/OT and response flooding as two
+// separate processes; reuses the SparsePSI lookup from src/main.cpp.
+// Two-process prototype. No plaintext shares or keys are exported.
 #define main sparse_reference_main
-#include "reference/main.cpp"
+#include "../main.cpp"
 #undef main
 #include "osn.h"
 #include <netinet/tcp.h>

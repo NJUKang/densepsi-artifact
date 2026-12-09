@@ -1,6 +1,9 @@
+// [Rebuttal, Nov 2026] Test added during the rebuttal: measured noise of the
+// lookup and aggregation ciphertexts stays within the public bounds before
+// and after flooding, and flooding preserves every slot.
 // Test-only one-process harness: secret-key norms never influence flood widths.
 #define main sparse_reference_main
-#include "reference/main.cpp"
+#include "main.cpp"
 #undef main
 
 int main()try{

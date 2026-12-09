@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdexcept>
+
 #include <cassert>
 #include <cstdint>
 #include <vector>
@@ -49,7 +51,11 @@ std::vector<uint32_t> get_const_weight_codeword(uint32_t encoding_size,
 std::vector<uint64_t>
 compute_const_weight_looking_up_table(uint32_t encoding_size,
                                       uint32_t hamming_weight) {
-    assert(encoding_size <= 32 && hamming_weight <= encoding_size);
+    // [Rebuttal, Nov 2026] Validate at run time (asserts are compiled out in
+    // Release builds); codes up to 62 bits support wider selector ablations.
+    if (encoding_size >= 63 || hamming_weight == 0 ||
+        hamming_weight > encoding_size)
+        throw std::invalid_argument("unsupported 64-bit constant-weight code");
 
     std::vector<uint64_t> table;
 

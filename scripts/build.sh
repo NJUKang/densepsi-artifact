@@ -59,6 +59,8 @@ cmake -S "${ROOT_DIR}" -B "${BUILD_DIR}" \
     -DFETCHCONTENT_FULLY_DISCONNECTED=ON
 
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}" \
-    --target DensePSI DensePSI+ DensePSI_sparse SparseProtocolTests CryptoHashTests ChannelFinTests
+    --target DensePSI DensePSI+ DensePSI_sparse SparseProtocolTests CryptoHashTests ChannelFinTests \
+             SparsePSI_PermuteShare PermuteShareWaksmanTests \
+             PermuteShareFloodBoundsTests PermuteShareHEBoundTests PermuteShareOSNTests
 
 printf '\nBuilt artifact binaries in %s\n' "${BUILD_DIR}"
