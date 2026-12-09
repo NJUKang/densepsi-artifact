@@ -1,4 +1,7 @@
 #pragma once
+// [Rebuttal, Nov 2026] PermuteShare, added during the rebuttal: two-party
+// oblivious switching network (OSN) over the Waksman network, using ABY's
+// IKNP OT extension. The client holds the permutation, the server the masks.
 #include "waksman.h"
 #include <ENCRYPTO_utils/socket.h>
 #include <ENCRYPTO_utils/rcvthread.h>

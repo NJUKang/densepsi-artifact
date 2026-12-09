@@ -28,7 +28,8 @@ struct hash_state {
     std::vector<uint16_t> downstream_permutations;
 #endif
 
-    uint32_t xh_mask;
+    // [Rebuttal, Nov 2026] 64-bit so DensePSI(+) domains may exceed 32 bits.
+    uint64_t xh_mask;
     uint32_t xl_mask;
 };
 
@@ -80,11 +81,18 @@ hash_state create_hash_state(size_t nhashfuns, size_t inbitlen,
     }
 #endif
 
+#if PSI_MODE_SPARSE
     assert(inbitlen > 0 && inbitlen <= 32);
+#else
+    // [Rebuttal, Nov 2026] Wide-identifier support: DensePSI and DensePSI+
+    // accept input domains of up to 36 bits.
+    if (inbitlen == 0 || inbitlen > 36 || outbitlen >= 31)
+        throw std::invalid_argument("unsupported benchmark hash dimensions");
+#endif
     assert(outbitlen <= inbitlen);
     const uint64_t domain_mask = (uint64_t{1} << inbitlen) - 1U;
     const uint64_t low_mask = (uint64_t{1} << outbitlen) - 1U;
-    hs.xh_mask = static_cast<uint32_t>(domain_mask & ~low_mask);
+    hs.xh_mask = domain_mask & ~low_mask;
     hs.xl_mask = static_cast<uint32_t>(low_mask);
 
     return hs;
@@ -107,7 +115,9 @@ void install_sparse_downstream_permutations(
 }
 #endif
 
-void hash(const hash_state &hs, const uint32_t &element, uint32_t &address,
+// [Rebuttal, Nov 2026] psi_element_t is 64-bit for DensePSI(+), so identifiers
+// wider than 32 bits are hashed without truncation (see defines.h).
+void hash(const hash_state &hs, const psi_element_t &element, uint32_t &address,
           uint32_t &value, const uint32_t &nhashfun) {
     // check if element overflows
     assert(static_cast<uint64_t>(element) <
@@ -133,7 +143,7 @@ void hash(const hash_state &hs, const uint32_t &element, uint32_t &address,
     value = xl;
 }
 
-uint32_t hash_inverse(const hash_state &hs, const uint32_t &address,
+psi_element_t hash_inverse(const hash_state &hs, const uint32_t &address,
                       const uint32_t &value) {
     uint32_t nhashfun = address % hs.nhashfuns;
     uint32_t xl = value;
@@ -157,7 +167,7 @@ uint32_t hash_inverse(const hash_state &hs, const uint32_t &address,
 #else
     uint32_t xh = (address / hs.nhashfuns) ^ hs.htable[nhashfun][xl];
 #endif
-    return (xh << hs.outbitlen) | xl;
+    return (static_cast<psi_element_t>(xh) << hs.outbitlen) | xl;
 }
 
 #if PSI_MODE_SPARSE

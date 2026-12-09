@@ -14,6 +14,6 @@ texts remain with the corresponding source trees:
 
 The required ABY compatibility header
 `extern/ABY/src/abycore/ot/arithmtmasking.h` carries its own
-AGPL-3.0-or-later notice. Its notice is retained verbatim. Confirm the desired
-distribution terms for the complete artifact before non-anonymous public
-release.
+AGPL-3.0-or-later notice. Its notice is retained verbatim. The license for
+the artifact's own code (outside `extern/`) has not been decided yet; these
+third-party licenses apply to the vendored components regardless.

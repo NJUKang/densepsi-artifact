@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstdlib>
@@ -360,7 +361,12 @@ int main(int argc, char *argv[]) {
 #endif
 
     double epsilon = 0.2;
-    int max_queries = 3;
+    // [Rebuttal, Nov 2026] REVIEW_BETA selects the number of SparsePSI query
+    // executions (beta = 2 or 3) for the reviewers' parameter question.
+    int max_queries =
+        std::getenv("REVIEW_BETA") ? std::stoi(std::getenv("REVIEW_BETA")) : 3;
+    if (max_queries < 2 || max_queries > 3)
+        throw std::invalid_argument("benchmark beta must be 2 or 3");
     std::vector<int> coeff_modulus_bits;
 #if PSI_MODE_SPARSE
     uint32_t source_bitlen = 64;
@@ -604,9 +610,11 @@ int main(int argc, char *argv[]) {
                   << std::endl;
         return 1;
     }
-    if (poly_modulus_degree != 16384) {
+    // [Rebuttal, Nov 2026] Degree 32768 is accepted for the noise audit.
+    if (poly_modulus_degree != 16384 && poly_modulus_degree != 32768) {
         std::cerr << "SparsePSI's validated 438-bit coefficient chain "
-                     "requires --poly-modulus-degree=16384"
+                     "requires --poly-modulus-degree=16384 "
+                     "(32768 for the noise audit)"
                   << std::endl;
         return 1;
     }
@@ -656,7 +664,9 @@ int main(int argc, char *argv[]) {
 
 #if PSI_MODE_SPARSE
     inbitlen = ceil(log2((1 + epsilon) * server_neles));
-    addrbitlen = log2_if_power_of_two(poly_modulus_degree);
+    // [Rebuttal, Nov 2026] Keep b = 2^14 bins (the degree-16384 slot count)
+    // at degree 32768 too, so the audit leaves the routing problem unchanged.
+    addrbitlen = 14;
     outbitlen = inbitlen + ceil(log2(nhashfuns)) - addrbitlen;
 #endif
 
@@ -674,6 +684,19 @@ int main(int argc, char *argv[]) {
     });
 
     print_psi_params(params);
+    // [Rebuttal, Nov 2026] Confirm SEAL's 128-bit security level, and check the
+    // public flooding bound before any work when REBUTTAL_CP is set.
+    const auto key_ctx = params.context.key_context_data();
+    if (!params.context.parameters_set() || !key_ctx ||
+        key_ctx->qualifiers().sec_level != seal::sec_level_type::tc128)
+        throw std::runtime_error("SEAL tc128 check failed");
+    std::cout << "SEAL_context_tc128=ok" << std::endl;
+    if (std::getenv("REBUTTAL_CP")) {
+        cp::Plan plan(params.context, params.row_size, params.col_size,
+                      params.weight, PSI_MODE_2PARTY);
+        if (!plan.fits())
+            throw std::runtime_error("public flooding bound does not fit");
+    }
 
     psi_analysis analysis = {0};
 
@@ -690,8 +713,24 @@ int main(int argc, char *argv[]) {
         std::vector<uint64_t> datas =
             generate_random_longlong(0, params.server_neles, source_bitlen);
 #else
-        std::vector<uint32_t> elements =
-            generate_random_numbers(params.inbitlen, 0, params.server_neles);
+        std::vector<psi_element_t> elements;
+        if (params.inbitlen > 32) {
+            // [Rebuttal, Nov 2026] Wide identifiers: draw server inputs from
+            // the full >32-bit domain and check that some exceed 32 bits.
+            elements = generate_random_longlong(0, params.server_neles,
+                                                params.inbitlen);
+            const auto high_ids =
+                std::count_if(elements.begin(), elements.end(),
+                              [](uint64_t v) { return v >> 32; });
+            if (!high_ids)
+                throw std::runtime_error(
+                    "server inputs did not span the wide domain");
+            std::cout << "server_ids_above_uint32=" << high_ids << std::endl;
+        } else {
+            const auto narrow = generate_random_numbers(params.inbitlen, 0,
+                                                        params.server_neles);
+            elements.assign(narrow.begin(), narrow.end());
+        }
 #endif
 
         std::cout << "prepare server..." << std::endl;
@@ -921,6 +960,11 @@ int main(int argc, char *argv[]) {
                     .count();
 #else
             online_time += (server_end - server_start).count() / 1000000;
+            // [Rebuttal, Nov 2026] Unrounded online time for E2E_METRICS.
+            analysis.online_total_time =
+                std::chrono::duration<double, std::milli>(server_end -
+                                                          server_start)
+                    .count();
 #endif
 
 #if PSI_MODE_SPARSE
@@ -943,6 +987,17 @@ int main(int argc, char *argv[]) {
 #endif
         std::cout << "  response_size = " << analysis.res_ct_size / 1000000.0
                   << " MB" << std::endl;
+#if PSI_MODE_NORMAL
+        // [Rebuttal, Nov 2026] Machine-readable metrics in the same format as
+        // DensePSI+ (no MPC phase in DensePSI, hence the zero MPC fields).
+        std::cout << "E2E_METRICS role=server prepare_time=" << setup_time
+                  << " online_total_time=" << analysis.online_total_time
+                  << " cold_total_time="
+                  << setup_time + analysis.online_total_time
+                  << " he_comm=" << analysis.res_ct_size
+                  << " mpc_setup_comm=0 mpc_online_comm=0 base_ot_comm=0"
+                  << std::endl;
+#endif
 #if PSI_MODE_SPARSE
         std::cout << "SPARSE_COMM role=server"
                   << " executions=" << max_queries
@@ -1106,9 +1161,27 @@ int main(int argc, char *argv[]) {
                       << " elements in this query." << std::endl;
 
 #else
-        std::vector<uint32_t> elements = generate_random_numbers(
-            params.inbitlen, params.server_neles - intersection_size,
-            params.server_neles - intersection_size + params.client_neles);
+        std::vector<psi_element_t> elements;
+        if (params.inbitlen > 32) {
+            // [Rebuttal, Nov 2026] Wide identifiers. The last client element
+            // is a negative that shares its low 32 bits with a positive, so a
+            // truncation to 32 bits would be caught by the exact lane check.
+            elements = generate_random_longlong(
+                params.server_neles - intersection_size,
+                params.server_neles - intersection_size + params.client_neles,
+                params.inbitlen);
+            if (intersection_size > 0 &&
+                static_cast<size_t>(intersection_size) < elements.size()) {
+                elements.back() = elements.front() ^ (uint64_t{1} << 32);
+                std::cout << "high_bit_pair=" << elements.front() << ","
+                          << elements.back() << std::endl;
+            }
+        } else {
+            const auto narrow = generate_random_numbers(
+                params.inbitlen, params.server_neles - intersection_size,
+                params.server_neles - intersection_size + params.client_neles);
+            elements.assign(narrow.begin(), narrow.end());
+        }
 #endif
 
 #if !PSI_MODE_SPARSE
@@ -1211,7 +1284,9 @@ int main(int argc, char *argv[]) {
             auto decrypted =
                 client_analyze_response_noaby(client, params, ss, analysis);
             uint32_t count = 0;
-            for (size_t i = 0; i < decrypted.size(); ++i) {
+            // [Rebuttal, Nov 2026] Scan nbins lanes, not all slots: at degree
+            // 32768 (noise audit) the ciphertext has more slots than bins.
+            for (size_t i = 0; i < params.nbins; ++i) {
                 if (decrypted[i] == 0 && client.indexes_table[i] != DUMMY &&
                     !found[client.indexes_table[i]]) {
                     found[client.indexes_table[i]] = 1;
@@ -1242,6 +1317,29 @@ int main(int argc, char *argv[]) {
         }
         auto analysis_end = std::chrono::high_resolution_clock::now();
         online_time += (analysis_end - analysis_start).count() / 1000000;
+        // [Rebuttal, Nov 2026] End-to-end online time for E2E_METRICS.
+        analysis.online_total_time =
+            std::chrono::duration<double, std::milli>(analysis_end - send_start)
+                .count();
+        {
+            // [Rebuttal, Nov 2026] Exact lane-by-lane correctness check: every
+            // slot must decrypt to 1 iff its cuckoo bin holds an intersection
+            // element (the first intersection_size client elements).
+            std::vector<additional_data> indices(elements.size());
+            for (size_t i = 0; i < indices.size(); ++i)
+                indices[i].index = i;
+            const auto bins = cuckoo_hash(params.hs, elements, indices);
+            for (size_t i = 0; i < decrypted.size(); ++i) {
+                const bool expected =
+                    i < bins.size() && bins[i].value != DUMMY &&
+                    bins[i].data.index < static_cast<size_t>(intersection_size);
+                if (decrypted[i] != static_cast<uint64_t>(expected))
+                    throw std::runtime_error(
+                        "incorrect DensePSI membership lane");
+            }
+            std::cout << "exact_lane_check=" << bins.size() << "/"
+                      << bins.size() << std::endl;
+        }
 #endif
 
 #if PSI_MODE_2PARTY
@@ -1259,12 +1357,43 @@ int main(int argc, char *argv[]) {
             std::chrono::duration<double, std::milli>(e2e_end - send_start)
                 .count();
         online_time += static_cast<uint64_t>(analysis.online_total_time);
+        if (bit_extraction == BitExtractionMethod::MulMsb) {
+            // [Rebuttal, Nov 2026] Exact lane-by-lane correctness check of the
+            // MUL+MSB output bits, plus a check that the permutation hash
+            // inverts to the full (possibly >32-bit) identifier.
+            std::vector<additional_data> indices(elements.size());
+            for (size_t i = 0; i < indices.size(); ++i)
+                indices[i].index = i;
+            const auto bins = cuckoo_hash(params.hs, elements, indices);
+            if (client.measured_bits.size() != bins.size())
+                throw std::runtime_error("result lane count mismatch");
+            for (size_t i = 0; i < bins.size(); ++i) {
+                const bool expected =
+                    bins[i].value != DUMMY &&
+                    bins[i].data.index < static_cast<size_t>(intersection_size);
+                if (client.measured_bits[i] != expected)
+                    throw std::runtime_error("incorrect membership output lane");
+                if (bins[i].value != DUMMY &&
+                    hash_inverse(params.hs, i, bins[i].value) !=
+                        elements.at(bins[i].data.index))
+                    throw std::runtime_error(
+                        "identifier truncation in permutation hash");
+            }
+            std::cout << "exact_lane_check=" << bins.size() << "/"
+                      << bins.size() << std::endl;
+        }
 #endif
 
         std::cout << "client done." << std::endl;
 
 #if PSI_MODE_SPARSE
         intersection_size = std::max(intersection_size, 0);
+        // [Rebuttal, Nov 2026] Exact per-element check: exactly the first
+        // intersection_size client elements must be reported as members.
+        for (size_t i = 0; i < found.size(); ++i)
+            if (bool(found[i]) != (i < size_t(intersection_size)))
+                throw std::runtime_error("individual sparse membership mismatch");
+        std::cout << "AUDIT exact_sparse_membership=" << found.size() << "\n";
         const bool sparse_intersection_correct =
             intersection_count == static_cast<uint32_t>(intersection_size);
         std::cout << "intersection_count = " << intersection_count << "/"
@@ -1307,6 +1436,17 @@ int main(int argc, char *argv[]) {
                   << analysis.req_relin_size / 1000000.0 << " MB" << std::endl;
         std::cout << "  req_cts_size   = " << analysis.req_cts_size / 1000000.0
                   << " MB" << std::endl;
+#if PSI_MODE_NORMAL
+        // [Rebuttal, Nov 2026] Machine-readable metrics (see server side).
+        std::cout << "E2E_METRICS role=client prepare_time=" << setup_time
+                  << " online_total_time=" << analysis.online_total_time
+                  << " cold_total_time="
+                  << setup_time + analysis.online_total_time
+                  << " he_comm="
+                  << analysis.req_relin_size + analysis.req_cts_size
+                  << " mpc_setup_comm=0 mpc_online_comm=0 base_ot_comm=0"
+                  << std::endl;
+#endif
 #if PSI_MODE_SPARSE
         std::cout << "SPARSE_COMM role=client"
                   << " executions=" << max_queries

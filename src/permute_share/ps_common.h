@@ -1,4 +1,6 @@
 #pragma once
+// [Rebuttal, Nov 2026] PermuteShare (SparsePSI output phase), added during the
+// rebuttal: shared field arithmetic modulo the 57-bit prime and a CSPRNG.
 #include <algorithm>
 #include <chrono>
 #include <cstdint>

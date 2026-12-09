@@ -13,6 +13,8 @@
 #include "defines.h"
 #include "simple_hashing.h"
 #include "utils.h"
+// [Rebuttal, Nov 2026] Public-bound response flooding (REBUTTAL_CP=1).
+#include "circuit_privacy.h"
 
 #if PSI_MODE_2PARTY
 #include "mul_msb.h"
@@ -40,7 +42,7 @@ server_ctx prepare_server(const psi_params &params,
 }
 #else
 server_ctx prepare_server(const psi_params &params,
-                          const std::span<uint32_t> &elements) {
+                          const std::span<psi_element_t> &elements) {
     auto simple_hash_table = simple_hash(params.hs, elements);
 
     return {.table = simple_hash_table};
@@ -69,6 +71,11 @@ psi_response_ctx server_compute_psi(server_ctx &server,
                                     , const std::vector<uint16_t> &server_mask_share_a
 #endif
                                     , bool receive_relin_keys = true
+                                    // [Rebuttal, Nov 2026] PermuteShare: when
+                                    // set, the lookup difference is masked
+                                    // additively with these values instead of
+                                    // multiplied by fresh random masks.
+                                    , const std::vector<uint64_t>* additive_mask = nullptr
                                     ) {
 #if PSI_MODE_2PARTY
     if (server_mask_share_a.size() != params.nbins)
@@ -76,6 +83,11 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 #endif
     seal::Evaluator evaluator(params.context);
     seal::BatchEncoder encoder(params.context);
+    // [Rebuttal, Nov 2026] Circuit-privacy experiment: the client's public key
+    // precedes the relinearization keys when REBUTTAL_CP is set.
+    seal::PublicKey public_key;
+    if (std::getenv("REBUTTAL_CP"))
+        public_key.load(params.context, stream);
     if (receive_relin_keys) {
         server.relin_keys.load(params.context, stream);
         server.has_relin_keys = true;
@@ -93,7 +105,66 @@ psi_response_ctx server_compute_psi(server_ctx &server,
     auto start = std::chrono::high_resolution_clock::now();
 #endif
 
+#if PSI_MODE_SPARSE
+    seal::Ciphertext fp;
+#endif
+
 #if PSI_OPTIMIZE_ONE_HOT
+    if (params.weight == 1) {
+        // [Rebuttal, Nov 2026] Selector ablation, hamming weight 1: the query
+        // ciphertexts already are the one-hot selectors (no ct-ct products).
+        for (size_t i = 0; i < params.encoding_size; ++i)
+            one_hot_cipher1[i].load(params.context, stream);
+        for (size_t i = 0; i < params.encoding_size; ++i)
+            one_hot_cipher2[i].load(params.context, stream);
+#if PSI_MODE_SPARSE
+        fp.load(params.context, stream);
+#endif
+        std::cout << "SELECTOR_METRICS recovery_ms=0 ctct=0 query_ciphertexts="
+                  << 2 * params.encoding_size << std::endl;
+    } else if (std::getenv("REBUTTAL_NO_REUSE")) {
+        // [Rebuttal, Nov 2026] Selector ablation (REBUTTAL_NO_REUSE=1): recover
+        // every selector with its own product tree, without sharing partial
+        // products between code words, to measure the benefit of reuse.
+        std::vector<seal::Ciphertext> row_query(params.encoding_size);
+        std::vector<seal::Ciphertext> col_query(params.encoding_size);
+        for (auto &ct : row_query)
+            ct.load(params.context, stream);
+        for (auto &ct : col_query)
+            ct.load(params.context, stream);
+#if PSI_MODE_SPARSE
+        fp.load(params.context, stream);
+#endif
+        const auto codes = compute_const_weight_looking_up_table(
+            params.encoding_size, params.weight);
+        const auto recovery_start = ps::Clock::now();
+#pragma omp parallel for
+        for (size_t i = 0; i < params.row_size; ++i) {
+            auto recover = [&](const std::vector<seal::Ciphertext> &query) {
+                std::vector<seal::Ciphertext> level;
+                for (size_t j = 0; j < params.encoding_size; ++j)
+                    if ((codes[i] >> j) & 1)
+                        level.push_back(query[j]);
+                while (level.size() > 1) {
+                    std::vector<seal::Ciphertext> next(level.size() / 2);
+                    for (size_t j = 0; j < next.size(); ++j) {
+                        evaluator.multiply(level[2 * j], level[2 * j + 1],
+                                           next[j]);
+                        evaluator.relinearize_inplace(next[j], relin_keys);
+                        evaluator.mod_switch_to_next_inplace(next[j]);
+                    }
+                    level = std::move(next);
+                }
+                return std::move(level[0]);
+            };
+            one_hot_cipher1[i] = recover(row_query);
+            one_hot_cipher2[i] = recover(col_query);
+        }
+        std::cout << "SELECTOR_METRICS recovery_ms=" << ps::ms(recovery_start)
+                  << " ctct=" << 2 * params.row_size * (params.weight - 1)
+                  << " query_ciphertexts=" << 2 * params.encoding_size
+                  << std::endl;
+    } else {
     std::cout << "computing ct_1 and ct_2 (optimized)..." << std::endl;
     std::vector<seal::Ciphertext> row_prev(params.encoding_size);
     std::vector<seal::Ciphertext> col_prev(params.encoding_size);
@@ -105,9 +176,11 @@ psi_response_ctx server_compute_psi(server_ctx &server,
     for (size_t i = 0; i < params.encoding_size; ++i)
         col_prev[i].load(params.context, stream);
 #if PSI_MODE_SPARSE
-    seal::Ciphertext fp;
     fp.load(params.context, stream);
 #endif
+    // [Rebuttal, Nov 2026] Selector-recovery timing and ct-ct product count.
+    const auto recovery_start = ps::Clock::now();
+    size_t recovery_ctct = 0;
 
     auto index = compute_reverse_index_map(
         compute_const_weight_looking_up_table(params.encoding_size, 1));
@@ -119,6 +192,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 
         row_ct.resize(cwcode.size());
         col_ct.resize(cwcode.size());
+        recovery_ctct += 2 * cwcode.size();
 
 #pragma omp parallel for
         for (size_t i = 0; i < cwcode.size(); ++i) {
@@ -141,6 +215,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 
     auto cwcode = compute_const_weight_looking_up_table(params.encoding_size,
                                                         params.weight);
+    recovery_ctct += 2 * params.row_size;
 
 #pragma omp parallel for
     for (size_t i = 0; i < params.row_size; ++i) {
@@ -157,6 +232,11 @@ psi_response_ctx server_compute_psi(server_ctx &server,
         evaluator.mod_switch_to_next_inplace(one_hot_cipher1[i]);
         evaluator.mod_switch_to_next_inplace(one_hot_cipher2[i]);
     }
+    std::cout << "SELECTOR_METRICS recovery_ms=" << ps::ms(recovery_start)
+              << " ctct=" << recovery_ctct
+              << " query_ciphertexts=" << 2 * params.encoding_size
+              << std::endl;
+    }
 #else
     std::cout << "computing ct_1 and ct_2..." << std::endl;
     std::vector<seal::Ciphertext> row_ct(params.encoding_size);
@@ -167,6 +247,9 @@ psi_response_ctx server_compute_psi(server_ctx &server,
         row_ct[i].load(params.context, stream);
     for (size_t i = 0; i < params.encoding_size; ++i)
         col_ct[i].load(params.context, stream);
+#if PSI_MODE_SPARSE
+    fp.load(params.context, stream);
+#endif
 
     auto cwcode = compute_const_weight_looking_up_table(params.encoding_size,
                                                         params.weight);
@@ -222,7 +305,14 @@ psi_response_ctx server_compute_psi(server_ctx &server,
                 } else {
                     // in some cases row * col > maxbinsize
                     // we fill zeros here.
+#if PSI_MODE_2PARTY
+                    // [Rebuttal, Nov 2026] In DensePSI+ an absent packed word
+                    // is the exponent-zero encoding pow3[0], consistent with
+                    // empty words inside the table.
+                    pt_vec[k] = pow3[0];
+#else
                     pt_vec[k] = 0;
+#endif
                 }
             }
             encoder.encode(pt_vec, pt);
@@ -264,9 +354,44 @@ psi_response_ctx server_compute_psi(server_ctx &server,
     seal::Plaintext random_pt;
     encoder.encode(random_vec, random_pt);
     evaluator.mod_switch_to_inplace(fp, result_ct.parms_id());
+    // [Rebuttal, Nov 2026] PermuteShare requires matching correction factors
+    // so that the additive mask below stays exact.
+    if (additive_mask &&
+        fp.correction_factor() != result_ct.correction_factor())
+        throw std::runtime_error(
+            "PS fingerprint correction factors are not aligned");
     evaluator.sub_inplace(result_ct, fp);
-    evaluator.multiply_plain_inplace(result_ct, random_pt);
+    // [Rebuttal, Nov 2026] Debug-only noise audit: save the unmasked lookup
+    // difference when AUDIT_DIR is set (see audit_noise.h).
+    if (const char *dir = std::getenv("AUDIT_DIR")) {
+        static unsigned seq = 0;
+        std::ofstream snapshot(std::string(dir) + "/pre-" +
+                                   std::to_string(seq++) + ".ct",
+                               std::ios::binary);
+        result_ct.save(snapshot, seal::compr_mode_type::none);
+    }
+    if (additive_mask) {
+        // [Rebuttal, Nov 2026] PermuteShare: additive masking of the lookup
+        // difference; the output phase recovers membership obliviously.
+        if (additive_mask->size() != params.nbins)
+            throw std::runtime_error("PS mask length");
+        encoder.encode(*additive_mask, random_pt);
+        evaluator.add_plain_inplace(result_ct, random_pt);
+    } else {
+        evaluator.multiply_plain_inplace(result_ct, random_pt);
+    }
 #endif
+
+    // [Rebuttal, Nov 2026] Circuit-privacy experiment (REBUTTAL_CP=1): flood
+    // the response with noise sized from a public worst-case bound.
+    if (std::getenv("REBUTTAL_CP")) {
+        cp::Plan plan(params.context, params.row_size, params.col_size,
+                      params.weight, PSI_MODE_2PARTY);
+        const auto elapsed =
+            cp::flood(result_ct, params.context, public_key, plan);
+        std::cout << "CP_FLOOD ms=" << elapsed << " width=" << plan.width
+                  << std::endl;
+    }
 
     std::stringstream ss;
     size_t ct_size = 0;
