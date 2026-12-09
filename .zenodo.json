@@ -1,7 +1,7 @@
 {
   "title": "Artifact for \"Scalable Unbalanced Private Set Intersection in Dense Regimes\" (USENIX Security '27)",
   "upload_type": "software",
-  "description": "<p>Source artifact for the USENIX Security '27 paper <em>Scalable Unbalanced Private Set Intersection in Dense Regimes</em>. It contains C++ implementations of DensePSI, DensePSI+, and SparsePSI built on Microsoft SEAL and ABY, with vendored dependencies, an offline build script, and loopback correctness runners. See README.md for build and run instructions.</p>",
+  "description": "<p>Source artifact for the USENIX Security '27 paper <em>Scalable Unbalanced Private Set Intersection in Dense Regimes</em>. It contains C++ implementations of DensePSI, DensePSI+, and SparsePSI built on Microsoft SEAL and ABY, with vendored dependencies, an offline build script, correctness tests, and the benchmark scripts and LAN/WAN configurations used for the paper's measurements. See README.md for build, run, and reproduction instructions.</p>",
   "creators": [
     {
       "name": "Liu, Kang",
