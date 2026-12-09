@@ -11,7 +11,7 @@ ABY.
 | --- | --- |
 | `DensePSI` | Indexed lookup over a membership bitmap of a dense universe (Section 4) |
 | `DensePSI+` | Packed lookup with private shifted-MSB extraction (Section 6) |
-| `SparsePSI` | Cuckoo-based universe compression for large universes (Section 5), with the PermuteShare output phase |
+| `SparsePSI` | Cuckoo-based universe compression for large universes (Section 5) |
 
 All binaries generate deterministic synthetic inputs, so no dataset is
 needed. To reproduce the paper's measurements, see
