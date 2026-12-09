@@ -16,7 +16,8 @@ says ok, the client found the expected intersection, and every paper-facing
 metric of its mode is present. Means in summary.csv use ok repetitions
 only; failed and incomplete repetitions are counted separately and their
 metrics never enter a mean. A repetition with logs but no status file (for
-example an interrupted run) counts as failed.
+example an interrupted run) counts as failed, and so does a two-machine
+repetition unless both the server and the client status files say ok.
 Times are in seconds and communication in MB (10^6 bytes), as in the paper.
 """
 
@@ -131,6 +132,14 @@ def classify(mode, row, metrics, status_files):
     bad = [f"{role}: {text}" for role, text in status_files if text != "ok"]
     if bad:
         return "failed", "; ".join(bad)
+    # A loopback run writes one local status covering both parties. A
+    # two-machine run needs an ok status from the server and the client.
+    roles = {role for role, _ in status_files}
+    if "local" not in roles:
+        absent = sorted({"server", "client"} - roles)
+        if absent:
+            return "failed", ("no " + " or ".join(absent)
+                              + " status file; that party did not finish")
     found = metrics.get("client.intersection_found")
     expected = metrics.get("client.intersection_expected")
     if found is not None and found != expected:

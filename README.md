@@ -212,7 +212,8 @@ Each repetition leaves a `rep<N>.<role>.status` file. A repetition enters
 the means only if every status file says `ok`, the intersection is correct,
 and all paper-facing metrics of its mode are present. `summary.csv` reports
 `repetitions` (ok repetitions averaged), `failed` (a binary exited non-zero,
-the intersection was wrong, or the run never wrote a status), and
+the intersection was wrong, the run never wrote a status, or, for a
+two-machine run, the server or client status is missing), and
 `incomplete` (for example a client-only directory without the server logs);
 the excluded repetitions are listed with their reason.
 
