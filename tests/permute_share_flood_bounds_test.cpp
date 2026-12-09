@@ -1,4 +1,4 @@
-// [Rebuttal, Nov 2026] Test added during the rebuttal: public flooding bounds
+// Test: public flooding bounds
 // for both SparsePSI modulus chains, and scaled seeded encryption round trips.
 #include "flood.h"
 int main(){

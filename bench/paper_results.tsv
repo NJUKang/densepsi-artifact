@@ -4,6 +4,8 @@
 # column of the summary.csv written by scripts/summarize.py. Times are in
 # seconds (_s) or milliseconds (_ms); communication in MB (10^6 bytes).
 # Figure 4 is a plot without printed values and is not listed here.
+# Table 3 (t3-*) holds the submitted paper's values, measured without the
+# PermuteShare output phase that SparsePSI now always runs; see bench/README.md.
 # Table 4's DensePSI+ communication columns (HE, MPC, Total) are identical
 # for all four rows in the paper.
 t2-dense-N24-NX16	online_s	0.56

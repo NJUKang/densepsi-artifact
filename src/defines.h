@@ -15,7 +15,7 @@
 
 #include <cstdint>
 
-// [Rebuttal, Nov 2026] DensePSI and DensePSI+ accept identifiers wider than 32
+// DensePSI and DensePSI+ accept identifiers wider than 32
 // bits (up to 36-bit input domains), so their elements are 64-bit. SparsePSI
 // hashes 64-bit sources into a compressed 32-bit universe first.
 #if PSI_MODE_SPARSE

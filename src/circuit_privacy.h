@@ -1,7 +1,6 @@
 #pragma once
-// [Rebuttal, Nov 2026] Circuit privacy for DensePSI / DensePSI+ responses,
-// added during the rebuttal. With REBUTTAL_CP=1 the server floods its response
-// with noise whose width is derived from a public worst-case bound on the
+// Circuit privacy for DensePSI / DensePSI+ responses. With
+// PSI_CIRCUIT_PRIVACY=1 the server floods its response with noise whose width is derived from a public worst-case bound on the
 // response noise (cp::Plan), so the flooding never depends on secret data.
 #include "permute_share/flood.h"
 #include <cstdlib>

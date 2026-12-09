@@ -28,7 +28,7 @@ struct hash_state {
     std::vector<uint16_t> downstream_permutations;
 #endif
 
-    // [Rebuttal, Nov 2026] 64-bit so DensePSI(+) domains may exceed 32 bits.
+    // 64-bit so DensePSI(+) domains may exceed 32 bits.
     uint64_t xh_mask;
     uint32_t xl_mask;
 };
@@ -84,7 +84,7 @@ hash_state create_hash_state(size_t nhashfuns, size_t inbitlen,
 #if PSI_MODE_SPARSE
     assert(inbitlen > 0 && inbitlen <= 32);
 #else
-    // [Rebuttal, Nov 2026] Wide-identifier support: DensePSI and DensePSI+
+    // Wide-identifier support: DensePSI and DensePSI+
     // accept input domains of up to 36 bits.
     if (inbitlen == 0 || inbitlen > 36 || outbitlen >= 31)
         throw std::invalid_argument("unsupported benchmark hash dimensions");
@@ -115,7 +115,7 @@ void install_sparse_downstream_permutations(
 }
 #endif
 
-// [Rebuttal, Nov 2026] psi_element_t is 64-bit for DensePSI(+), so identifiers
+// psi_element_t is 64-bit for DensePSI(+), so identifiers
 // wider than 32 bits are hashed without truncation (see defines.h).
 void hash(const hash_state &hs, const psi_element_t &element, uint32_t &address,
           uint32_t &value, const uint32_t &nhashfun) {

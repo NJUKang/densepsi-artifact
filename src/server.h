@@ -13,7 +13,7 @@
 #include "defines.h"
 #include "simple_hashing.h"
 #include "utils.h"
-// [Rebuttal, Nov 2026] Public-bound response flooding (REBUTTAL_CP=1).
+// Public-bound response flooding (PSI_CIRCUIT_PRIVACY=1).
 #include "circuit_privacy.h"
 
 #if PSI_MODE_2PARTY
@@ -71,7 +71,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
                                     , const std::vector<uint16_t> &server_mask_share_a
 #endif
                                     , bool receive_relin_keys = true
-                                    // [Rebuttal, Nov 2026] PermuteShare: when
+                                    // PermuteShare: when
                                     // set, the lookup difference is masked
                                     // additively with these values instead of
                                     // multiplied by fresh random masks.
@@ -83,10 +83,10 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 #endif
     seal::Evaluator evaluator(params.context);
     seal::BatchEncoder encoder(params.context);
-    // [Rebuttal, Nov 2026] Circuit-privacy experiment: the client's public key
-    // precedes the relinearization keys when REBUTTAL_CP is set.
+    // Circuit-privacy experiment: the client's public key
+    // precedes the relinearization keys when PSI_CIRCUIT_PRIVACY is set.
     seal::PublicKey public_key;
-    if (std::getenv("REBUTTAL_CP"))
+    if (std::getenv("PSI_CIRCUIT_PRIVACY"))
         public_key.load(params.context, stream);
     if (receive_relin_keys) {
         server.relin_keys.load(params.context, stream);
@@ -111,7 +111,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 
 #if PSI_OPTIMIZE_ONE_HOT
     if (params.weight == 1) {
-        // [Rebuttal, Nov 2026] Selector ablation, hamming weight 1: the query
+        // Selector ablation, hamming weight 1: the query
         // ciphertexts already are the one-hot selectors (no ct-ct products).
         for (size_t i = 0; i < params.encoding_size; ++i)
             one_hot_cipher1[i].load(params.context, stream);
@@ -122,8 +122,8 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 #endif
         std::cout << "SELECTOR_METRICS recovery_ms=0 ctct=0 query_ciphertexts="
                   << 2 * params.encoding_size << std::endl;
-    } else if (std::getenv("REBUTTAL_NO_REUSE")) {
-        // [Rebuttal, Nov 2026] Selector ablation (REBUTTAL_NO_REUSE=1): recover
+    } else if (std::getenv("PSI_NO_SELECTOR_REUSE")) {
+        // Selector ablation (PSI_NO_SELECTOR_REUSE=1): recover
         // every selector with its own product tree, without sharing partial
         // products between code words, to measure the benefit of reuse.
         std::vector<seal::Ciphertext> row_query(params.encoding_size);
@@ -178,7 +178,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
 #if PSI_MODE_SPARSE
     fp.load(params.context, stream);
 #endif
-    // [Rebuttal, Nov 2026] Selector-recovery timing and ct-ct product count.
+    // Selector-recovery timing and ct-ct product count.
     const auto recovery_start = ps::Clock::now();
     size_t recovery_ctct = 0;
 
@@ -306,7 +306,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
                     // in some cases row * col > maxbinsize
                     // we fill zeros here.
 #if PSI_MODE_2PARTY
-                    // [Rebuttal, Nov 2026] In DensePSI+ an absent packed word
+                    // In DensePSI+ an absent packed word
                     // is the exponent-zero encoding pow3[0], consistent with
                     // empty words inside the table.
                     pt_vec[k] = pow3[0];
@@ -354,14 +354,14 @@ psi_response_ctx server_compute_psi(server_ctx &server,
     seal::Plaintext random_pt;
     encoder.encode(random_vec, random_pt);
     evaluator.mod_switch_to_inplace(fp, result_ct.parms_id());
-    // [Rebuttal, Nov 2026] PermuteShare requires matching correction factors
+    // PermuteShare requires matching correction factors
     // so that the additive mask below stays exact.
     if (additive_mask &&
         fp.correction_factor() != result_ct.correction_factor())
         throw std::runtime_error(
             "PS fingerprint correction factors are not aligned");
     evaluator.sub_inplace(result_ct, fp);
-    // [Rebuttal, Nov 2026] Debug-only noise audit: save the unmasked lookup
+    // Debug-only noise audit: save the unmasked lookup
     // difference when AUDIT_DIR is set (see audit_noise.h).
     if (const char *dir = std::getenv("AUDIT_DIR")) {
         static unsigned seq = 0;
@@ -371,7 +371,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
         result_ct.save(snapshot, seal::compr_mode_type::none);
     }
     if (additive_mask) {
-        // [Rebuttal, Nov 2026] PermuteShare: additive masking of the lookup
+        // PermuteShare: additive masking of the lookup
         // difference; the output phase recovers membership obliviously.
         if (additive_mask->size() != params.nbins)
             throw std::runtime_error("PS mask length");
@@ -382,9 +382,9 @@ psi_response_ctx server_compute_psi(server_ctx &server,
     }
 #endif
 
-    // [Rebuttal, Nov 2026] Circuit-privacy experiment (REBUTTAL_CP=1): flood
+    // Circuit-privacy experiment (PSI_CIRCUIT_PRIVACY=1): flood
     // the response with noise sized from a public worst-case bound.
-    if (std::getenv("REBUTTAL_CP")) {
+    if (std::getenv("PSI_CIRCUIT_PRIVACY")) {
         cp::Plan plan(params.context, params.row_size, params.col_size,
                       params.weight, PSI_MODE_2PARTY);
         const auto elapsed =

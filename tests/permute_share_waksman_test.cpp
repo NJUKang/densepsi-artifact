@@ -1,4 +1,4 @@
-// [Rebuttal, Nov 2026] Test added during the rebuttal: exhaustive and random
+// Test: exhaustive and random
 // Waksman routing, and masked evaluation of the network.
 #include "waksman.h"
 int main(){

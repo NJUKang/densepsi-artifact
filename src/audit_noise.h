@@ -1,8 +1,8 @@
 #pragma once
-// [Rebuttal, Nov 2026] Debug-only HE noise audit added during the rebuttal.
+// Debug-only HE noise audit.
 // Active only when AUDIT_DIR is set: reports the noise budget of each SparsePSI
 // response stage and trial-floods it. The provided scripts never set AUDIT_DIR,
-// and SparsePSI_PermuteShare refuses to run with it.
+// and the SparsePSI driver refuses to run with it.
 #include <bit>
 #include <sstream>
 #include <cstdlib>

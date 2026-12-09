@@ -66,6 +66,9 @@ def main(argv):
             print(f"{exp_id:<28} {metric:<16} {measured:>12} "
                   f"{expected:>12.2f} {ratio:>7}")
             shown += 1
+    if any(entry["id"].startswith("t3-") for entry in summary):
+        print("\nNote: the Table 3 values are from the submitted paper, measured "
+              "without the PermuteShare output phase; see bench/README.md.")
     if shown == 0:
         print("No experiment in summary.csv has paper values "
               "(Figure 4 rows have none).")

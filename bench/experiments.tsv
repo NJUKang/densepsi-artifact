@@ -1,6 +1,6 @@
 # Benchmark matrix for the paper's evaluation (Section 7 and Appendix C).
 # Columns: id table mode network log2_N log2_NX log2_NY hamming_weight seal_compression poly_degree coeff_modulus
-# mode: dense=DensePSI, packed=DensePSI+, sparse=DensePSI_sparse (SparsePSI).
+# mode: dense=DensePSI, packed=DensePSI+, sparse=SparsePSI.
 # network: the profile the paper reports for this row (lan or wan); see scripts/netem.sh.
 # Fixed parameters (Section 7.1) are set in scripts/bench.sh.
 # seal_compression: zstd for DensePSI rows (Tables 2 and 4, Figure 4), whose

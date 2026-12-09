@@ -111,10 +111,9 @@ find_package(Threads REQUIRED)
 
 add_psi_target(DensePSI 0)
 add_psi_target(DensePSI+ 1)
-add_psi_target(DensePSI_sparse 2)
-# [Rebuttal, Nov 2026] SparsePSI with the PermuteShare output phase
-# (oblivious switching network + response flooding), added during the rebuttal.
-add_psi_target(SparsePSI_PermuteShare 2 src/permute_share/permute_share_main.cpp)
+# SparsePSI with the PermuteShare output phase (oblivious switching network
+# and response flooding).
+add_psi_target(SparsePSI 2 src/sparse_psi_main.cpp)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -142,10 +141,9 @@ if(BUILD_TESTING)
     target_link_libraries(SparseProtocolTests PRIVATE OpenSSL::Crypto)
     add_test(NAME sparse_protocol_unit COMMAND SparseProtocolTests)
 
-    # [Rebuttal, Nov 2026] Checks for the PermuteShare components added during
-    # the rebuttal: Waksman network routing, public flooding bounds, HE noise
+    # Checks for the PermuteShare components: Waksman network routing, public flooding bounds, HE noise
     # bounds of the flooded responses, and the two-process OSN (the latter is
-    # driven by scripts/check_permute_share.py, not by ctest).
+    # driven by scripts/check_extensions.py --mode osn, not by ctest).
     add_psi_target(PermuteShareWaksmanTests 2 tests/permute_share_waksman_test.cpp)
     add_psi_target(PermuteShareFloodBoundsTests 2 tests/permute_share_flood_bounds_test.cpp)
     add_psi_target(PermuteShareHEBoundTests 2 tests/permute_share_he_bound_test.cpp)

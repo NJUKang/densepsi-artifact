@@ -50,8 +50,8 @@ def parse_log(path):
         if line.strip() == "Analysis":
             in_analysis = True
             continue
-        if line.startswith("E2E_METRICS") or line.startswith("SPARSE_COMM"):
-            tag = "e2e" if line.startswith("E2E") else "sparse_comm"
+        if line.startswith(("E2E_METRICS", "PS_METRICS")):
+            tag = "e2e" if line.startswith("E2E") else "ps"
             for key, value in KV_PAIR.findall(line):
                 metrics[f"{role}.{tag}.{key}"] = float(value)
             continue
@@ -115,13 +115,24 @@ def paper_columns(mode, m):
         if all(v is not None for v in base):
             out["offline_comm_MB"] = sum(base) / 1e6
     elif mode == "sparse":
-        out["offline_s"] = ms("server.setup_time")
-        out["online_s"] = ms("server.online_time")
-        out["client_online_s"] = ms("client.online_time")
-        wire = get("client.sparse_comm.total_wire")
-        if wire is None:
-            wire = get("server.sparse_comm.total_wire")
-        out["comm_MB"] = None if wire is None else wire / 1e6
+        # SparsePSI with the PermuteShare output phase (PS_METRICS line).
+        # offline = public seed, key transfer, permutation expansion, server
+        # Cuckoo table, and the OSN; online = queries, flooded lookups, and
+        # the aggregation. table_s is the Cuckoo-table construction alone,
+        # which is what the original Table 3 reported as offline time.
+        out["offline_s"] = ms("server.ps.offline_ms")
+        out["online_s"] = ms("server.ps.online_ms")
+        out["client_online_s"] = ms("client.ps.online_ms")
+        out["table_s"] = ms("server.ps.table_ms")
+        out["flood_s"] = ms("server.ps.flood_ms")
+        parts = [get(f"server.ps.{phase}_{direction}")
+                 for phase in ("offline", "online")
+                 for direction in ("sent", "received")]
+        if all(p is not None for p in parts):
+            out["comm_MB"] = sum(parts) / 1e6
+        osn = [get("server.ps.osn_sent"), get("server.ps.osn_received")]
+        if all(p is not None for p in osn):
+            out["osn_MB"] = sum(osn) / 1e6
     return {k: v for k, v in out.items() if v is not None}
 
 
@@ -242,7 +253,8 @@ def main(argv):
         writer.writeheader()
         writer.writerows(summary)
 
-    shown = ["offline_s", "online_s", "total_s", "comm_MB", "query_resp_MB", "he_MB", "mpc_MB",
+    shown = ["offline_s", "online_s", "total_s", "table_s", "comm_MB", "osn_MB",
+             "query_resp_MB", "he_MB", "mpc_MB",
              "online_comm_MB", "lookup_ms", "mul_ms", "exposed_msb_ms",
              "online_total_ms"]
     print(f"Mean over ok repetitions (full data: {out_dir / 'summary.csv'})")

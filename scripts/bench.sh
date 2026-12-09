@@ -193,7 +193,7 @@ build_args() {
             fi
             ;;
         sparse)
-            BINARY="${bin_dir}/DensePSI_sparse"
+            BINARY="${bin_dir}/SparsePSI"
             ARGS=(-j "${THREADS}" -s "${nx}" -c "${ny}" -n "${INTERSECTION}"
                   -e "${SPARSE_EPSILON}" -p "${degree}"
                   -h "${SPARSE_NHASHFUNS}" -w "${weight}"
