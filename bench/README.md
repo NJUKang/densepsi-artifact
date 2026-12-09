@@ -92,7 +92,8 @@ the same default chains as the tables (`58,36,36,48` for `h = 2`,
 `58,30,30,30,30,40` for `h = 3, 4`), so its `h = 4` points are the
 configuration of Tables 2 and 4–6. For `h ≥ 5` the depth does not fit SEAL's
 128-bit bound at `D = 8192`, so those points use `D = 16384` with
-`58,36,36,36,36,48`.
+`58,36,36,36,36,36,48`, which leaves about 44 bits of noise budget (the
+shorter `58,36,36,36,36,48` leaves 7–8 bits and occasionally fails).
 
 ## Metrics
 

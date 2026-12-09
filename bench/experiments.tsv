@@ -14,7 +14,7 @@
 # they use D = 8192 and the chain the binary selects by default, as in Tables
 # 2 and 4-6: 58,36,36,48 (h=2) and 58,30,30,30,30,40 (h=3,4). For h >= 5 the
 # depth does not fit SEAL's 128-bit bound at D = 8192, so those rows use
-# D = 16384 with 58,36,36,36,36,48. Figure 4 reports query plus response
+# D = 16384 with 58,36,36,36,36,36,48. Figure 4 reports query plus response
 # ciphertexts without the relinearization keys (column query_resp_MB).
 t2-dense-N24-NX16	table2	dense	lan	24	16	10	4	zstd	8192	default	2
 t2-dense-N24-NX18	table2	dense	lan	24	18	10	4	zstd	8192	default	2
@@ -57,24 +57,24 @@ t6-packed-wan-N32-NX28	table6	packed	wan	32	28	10	4	none	8192	default	2
 fig4-dense-N28-h2	fig4	dense	lan	28	20	10	2	zstd	8192	58,36,36,48	2
 fig4-dense-N28-h3	fig4	dense	lan	28	20	10	3	zstd	8192	58,30,30,30,30,40	2
 fig4-dense-N28-h4	fig4	dense	lan	28	20	10	4	zstd	8192	58,30,30,30,30,40	2
-fig4-dense-N28-h5	fig4	dense	lan	28	20	10	5	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N28-h6	fig4	dense	lan	28	20	10	6	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N28-h7	fig4	dense	lan	28	20	10	7	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N28-h8	fig4	dense	lan	28	20	10	8	zstd	16384	58,36,36,36,36,48	2
+fig4-dense-N28-h5	fig4	dense	lan	28	20	10	5	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N28-h6	fig4	dense	lan	28	20	10	6	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N28-h7	fig4	dense	lan	28	20	10	7	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N28-h8	fig4	dense	lan	28	20	10	8	zstd	16384	58,36,36,36,36,36,48	2
 fig4-dense-N30-h2	fig4	dense	lan	30	20	10	2	zstd	8192	58,36,36,48	2
 fig4-dense-N30-h3	fig4	dense	lan	30	20	10	3	zstd	8192	58,30,30,30,30,40	2
 fig4-dense-N30-h4	fig4	dense	lan	30	20	10	4	zstd	8192	58,30,30,30,30,40	2
-fig4-dense-N30-h5	fig4	dense	lan	30	20	10	5	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N30-h6	fig4	dense	lan	30	20	10	6	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N30-h7	fig4	dense	lan	30	20	10	7	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N30-h8	fig4	dense	lan	30	20	10	8	zstd	16384	58,36,36,36,36,48	2
+fig4-dense-N30-h5	fig4	dense	lan	30	20	10	5	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N30-h6	fig4	dense	lan	30	20	10	6	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N30-h7	fig4	dense	lan	30	20	10	7	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N30-h8	fig4	dense	lan	30	20	10	8	zstd	16384	58,36,36,36,36,36,48	2
 fig4-dense-N32-h2	fig4	dense	lan	32	20	10	2	zstd	8192	58,36,36,48	2
 fig4-dense-N32-h3	fig4	dense	lan	32	20	10	3	zstd	8192	58,30,30,30,30,40	2
 fig4-dense-N32-h4	fig4	dense	lan	32	20	10	4	zstd	8192	58,30,30,30,30,40	2
-fig4-dense-N32-h5	fig4	dense	lan	32	20	10	5	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N32-h6	fig4	dense	lan	32	20	10	6	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N32-h7	fig4	dense	lan	32	20	10	7	zstd	16384	58,36,36,36,36,48	2
-fig4-dense-N32-h8	fig4	dense	lan	32	20	10	8	zstd	16384	58,36,36,36,36,48	2
+fig4-dense-N32-h5	fig4	dense	lan	32	20	10	5	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N32-h6	fig4	dense	lan	32	20	10	6	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N32-h7	fig4	dense	lan	32	20	10	7	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N32-h8	fig4	dense	lan	32	20	10	8	zstd	16384	58,36,36,36,36,36,48	2
 # ny rows: DensePSI+ at N = 2^32, NX = 2^26 with a small and a large client
 # set, measured during the review (not in Tables 2-6). NY = 2^8 uses the
 # Section 7.1 parameters; NY = 2^14 uses D = b = 32768 and k = 4 (load 0.5)
