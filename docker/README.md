@@ -84,6 +84,8 @@ docker run --rm -v "$PWD/results:/artifact/results" \
 
 To summarize again later, run
 `python3 scripts/summarize.py results/<dir>` on the host or in the container.
+`python3 scripts/compare.py results/<dir>` prints the means next to the
+values reported in the paper.
 
 ### LAN and WAN profiles
 
