@@ -1,6 +1,6 @@
 # Docker image
 
-The `Dockerfile` at the artifact root builds a container with the exact
+`docker/Dockerfile` builds a container with the exact
 toolchain the artifact was verified on (Ubuntu 24.04, GCC 13, CMake 3.28),
 compiles all binaries (with and without SEAL zstd compression), and runs the
 unit tests during `docker build`. It is an
@@ -12,10 +12,10 @@ it inside the container never touch the network.
 
 ## Build
 
-From the artifact root:
+From the repository root (the build context must be the root):
 
 ```sh
-docker build -t psi-artifact .
+docker build -f docker/Dockerfile -t psi-artifact .
 ```
 
 The build fails if any unit test fails. Optional build arguments:

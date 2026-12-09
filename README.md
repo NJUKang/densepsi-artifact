@@ -24,7 +24,7 @@ GCC 13, CMake 3.28), compiles everything, and runs the unit tests. See
 [`docker/README.md`](docker/README.md).
 
 ```sh
-docker build -t psi-artifact .
+docker build -f docker/Dockerfile -t psi-artifact .
 docker run --rm psi-artifact
 ```
 
@@ -41,7 +41,7 @@ ctest --test-dir build --output-on-failure
 ```
 
 Microsoft SEAL, ABY, ENCRYPTO_utils, OTExtension, and RELIC are vendored
-under `extern/` at the revisions in [`DEPENDENCIES.lock`](DEPENDENCIES.lock),
+under `extern/` at the revisions listed in [`extern/README.md`](extern/README.md),
 so the build never downloads anything. `scripts/build.sh` accepts `BUILD_DIR`,
 `JOBS`, `PSI_NATIVE=1` (`-march=native`), and `PSI_SEAL_COMPRESSION`
 (`none`, `zstd`, or `zlib`).
@@ -107,9 +107,10 @@ and the PermuteShare components on loopback.
 | `src/permute_share/` | PermuteShare output phase: Waksman network, oblivious switching network, flooding bounds |
 | `tests/` | Unit and regression tests run by `ctest` |
 | `scripts/` | Build, loopback run, benchmark, network emulation, and result scripts |
+| `docker/` | Dockerfile and its documentation |
 | `bench/` | Benchmark matrix and instructions for reproducing the paper |
 | `docs/PROTOCOL_NOTES.md` | Implementation notes |
-| `extern/` | Vendored dependencies (see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)) |
+| `extern/` | Vendored dependencies, their versions, licenses, and local changes ([`extern/README.md`](extern/README.md)) |
 
 ## Scope
 
