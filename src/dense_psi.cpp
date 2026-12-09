@@ -5,9 +5,9 @@
 int main(int argc, char *argv[]) {
 
     int threads = 1;
-    uint32_t inbitlen = 24;
+    uint32_t inbitlen = 32;
     uint32_t addrbitlen = 13;
-    uint32_t outbitlen = 12;
+    uint32_t outbitlen = 20;
     uint32_t server_neles = 1 << 22;
     uint32_t client_neles = 1 << 10;
     uint32_t poly_modulus_degree = 8192;
@@ -156,13 +156,13 @@ int main(int argc, char *argv[]) {
                 << std::endl
                 << "== PSI ==" << std::endl
                 << "  --inbitlen/-i        Total bit-length for domain of "
-                   "definition (default 24, max 36)"
+                   "definition (default 32)"
                 << std::endl
                 << "  --addrbitlen/-a      Total bit-length for address "
                    "(default 13)"
                 << std::endl
                 << "  --outbitlen/-o       Total bit-length for hashing size "
-                   "(default 12)"
+                   "(default 20)"
                 << std::endl
                 << "  --server-neles/-s    Total Server elements, should < "
                    "2^inbitlen (default 2^22)"
