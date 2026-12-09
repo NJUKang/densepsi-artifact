@@ -96,10 +96,15 @@ def paper_columns(mode, m):
         out["online_s"] = ms("client.e2e.online_total_time")
         if out["offline_s"] is not None and out["online_s"] is not None:
             out["total_s"] = out["offline_s"] + out["online_s"]
+        # Table 6 breaks one online run into lookup, MUL, and exposed MSB
+        # time. All four columns come from the server, so they share one
+        # timeline: the server's online window starts when the client
+        # connects and ends when the server finishes MSB extraction.
+        # (online_s above is the client's end-to-end time, as in Table 5.)
         out["lookup_ms"] = get("server.e2e.he_online_time")
-        out["mul_ms"] = get("client.mpc_mul_wall_time")
-        out["exposed_msb_ms"] = get("client.e2e.exposed_mpc_time")
-        out["online_total_ms"] = get("client.e2e.online_total_time")
+        out["mul_ms"] = get("server.mpc_mul_wall_time")
+        out["exposed_msb_ms"] = get("server.e2e.exposed_mpc_time")
+        out["online_total_ms"] = get("server.e2e.online_total_time")
         he = [get("client.e2e.he_comm"), get("server.e2e.he_comm")]
         # The paper's MPC column counts ABY's setup (OT extension) and online
         # traffic of both parties; the Base-OT payload is offline.

@@ -100,7 +100,7 @@ configuration of Tables 2 and 4–6. For `h ≥ 5` the depth does not fit SEAL's
 | --- | --- |
 | DensePSI | `offline_s` = server setup; `online_s` = server online time; `comm_MB` = relinearization keys + query + response; `query_resp_MB` = query + response only (Figure 4) |
 | SparsePSI | `offline_s` = public seed, key transfer, permutation expansion, Cuckoo table, and oblivious switching network; `online_s` = queries, flooded lookups, and aggregation; `comm_MB` = all traffic of both phases; `table_s` = Cuckoo table alone; `osn_MB` = switching-network traffic |
-| DensePSI+ | `offline_s` = HE preparation + MPC connection and Base OT; `online_s` = client online time; `he_MB`, `mpc_MB` = both parties' HE and ABY traffic; `offline_comm_MB` = Base-OT payload; `total_comm_MB` = offline + online; Table 6 columns are `lookup_ms`, `mul_ms`, `exposed_msb_ms`, `online_total_ms` |
+| DensePSI+ | `offline_s` = HE preparation + MPC connection and Base OT; `online_s` = client online time; `he_MB`, `mpc_MB` = both parties' HE and ABY traffic; `offline_comm_MB` = Base-OT payload; `total_comm_MB` = offline + online; Table 6 columns are `lookup_ms`, `mul_ms`, `exposed_msb_ms`, `online_total_ms`, all measured on the server so that they share one timeline |
 
 Communication is in MB (10^6 bytes).
 
