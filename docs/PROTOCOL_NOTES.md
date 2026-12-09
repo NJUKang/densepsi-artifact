@@ -5,7 +5,7 @@ run the code. The main [README](../README.md) covers those steps.
 
 ## SparsePSI parameters
 
-The SparsePSI driver (`src/sparse_psi_main.cpp`) runs one validated parameter
+The SparsePSI driver (`src/sparse_psi.cpp`) runs one validated parameter
 set: `epsilon = 0.2`, `D = b = 2^14`, Cuckoo choice count `k = 2`, Hamming
 weight `h = 2`, and three lookup executions into which all client candidates
 are jointly routed. The options `-e`, `-p`, `-h`, and `-w` are accepted only

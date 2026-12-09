@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite the paper below."
+message: "If you use this software, please cite it as below."
 title: "Scalable Unbalanced Private Set Intersection in Dense Regimes (artifact)"
 type: software
 repository-code: "https://github.com/NJUKang/psi-code-artifact"
@@ -7,7 +7,7 @@ keywords:
   - private set intersection
   - unbalanced PSI
   - homomorphic encryption
-authors: &authors
+authors:
   - given-names: Kang
     family-names: Liu
     affiliation: "State Key Laboratory for Novel Software Technology, Nanjing University, China"
@@ -35,16 +35,3 @@ authors: &authors
   - given-names: Sheng
     family-names: Zhong
     affiliation: "State Key Laboratory for Novel Software Technology, Nanjing University, China"
-preferred-citation:
-  type: conference-paper
-  title: "Scalable Unbalanced Private Set Intersection in Dense Regimes"
-  authors: *authors
-  collection-title: "Proceedings of the 36th USENIX Security Symposium (USENIX Security '27)"
-  conference:
-    name: "36th USENIX Security Symposium"
-    city: Denver
-    region: CO
-    country: US
-  publisher:
-    name: "USENIX Association"
-  year: 2027

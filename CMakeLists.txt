@@ -78,8 +78,8 @@ message(STATUS "Using vendored ABY and its vendored dependencies")
 add_subdirectory(extern/ABY)
 
 function(add_psi_target TARGET_NAME PSI_MODE_VALUE)
-    # Optional third argument: the driver source (default src/main.cpp).
-    set(SOURCE_FILE src/main.cpp)
+    # Optional third argument: the driver source (default src/dense_psi.cpp).
+    set(SOURCE_FILE src/dense_psi.cpp)
     if(ARGC GREATER 2)
         set(SOURCE_FILE "${ARGV2}")
     endif()
@@ -113,7 +113,7 @@ add_psi_target(DensePSI 0)
 add_psi_target(DensePSI+ 1)
 # SparsePSI with the PermuteShare output phase (oblivious switching network
 # and response flooding).
-add_psi_target(SparsePSI 2 src/sparse_psi_main.cpp)
+add_psi_target(SparsePSI 2 src/sparse_psi.cpp)
 
 include(CTest)
 if(BUILD_TESTING)

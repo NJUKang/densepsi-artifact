@@ -142,7 +142,7 @@ def main():
              if args.mode == "all" else (args.mode,))
     env = dict(os.environ)
     for key in ("AUDIT_DIR", "PSI_CIRCUIT_PRIVACY", "PSI_NO_SELECTOR_REUSE",
-                "PSI_COEFF_MODULUS", "PSI_FIXED_CHAIN",
+                "PSI_COEFF_MODULUS",
                 "PS_HOST"):
         env.pop(key, None)
     env["PS_REBALANCED"] = "1"

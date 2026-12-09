@@ -26,7 +26,7 @@ struct client_ctx {
     std::vector<uint16_t> client_multiplier_m;
     std::vector<uint16_t> client_bit;
     // Per-lane membership bits kept for the exact
-    // lane-by-lane correctness check in main.cpp.
+    // lane-by-lane correctness check in dense_psi.cpp.
     std::vector<uint8_t> measured_bits;
 #endif
     std::vector<uint32_t> indexes_table;

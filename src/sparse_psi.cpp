@@ -4,7 +4,7 @@
 // The PermuteShare output phase uses a fresh oblivious switching network
 // (OSN) with IKNP OT, additive masking of the lookup, and response flooding
 // sized from public noise bounds. The two parties run as separate
-// processes; the SparsePSI lookup functions come from src/main.cpp. No
+// processes; the SparsePSI lookup functions come from psi_common.h. No
 // plaintext shares or keys are exported.
 //
 // Command line (the same flags as DensePSI where they apply):
@@ -14,7 +14,7 @@
 // powers of two with 2^18 <= NX <= 2^28 and 2^10 <= NY <= 2^12. The validated
 // parameters are fixed: epsilon = 0.2, D = b = 16384, k = 2, h = 2; the
 // options -e, -p, -h, and -w are accepted only with these values.
-#include "main.cpp"
+#include "psi_common.h"
 #include <bit>
 #include "osn.h"
 #include <netinet/tcp.h>

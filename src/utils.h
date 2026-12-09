@@ -65,10 +65,7 @@ struct create_psi_params_arg {
 
 std::vector<int> choose_ciphertext_modulus(uint32_t hamming_weight,
                                            uint32_t poly_modulus_degree) {
-    // Experiment overrides for the HE coefficient chain:
-    // PSI_COEFF_MODULUS="b1,b2,..." sets the prime bit sizes explicitly, and
-    // PSI_FIXED_CHAIN=1 holds the Table 5 chain fixed at degree 8192 so
-    // that selector ablations with different hamming weights are comparable.
+    // PSI_COEFF_MODULUS="b1,b2,..." sets the prime bit sizes explicitly.
     if (const char *text = std::getenv("PSI_COEFF_MODULUS")) {
         std::vector<int> bits;
         std::stringstream input(text);
@@ -79,8 +76,6 @@ std::vector<int> choose_ciphertext_modulus(uint32_t hamming_weight,
             throw std::runtime_error("empty modulus chain");
         return bits;
     }
-    if (std::getenv("PSI_FIXED_CHAIN") && poly_modulus_degree == 8192)
-        return {58, 30, 30, 30, 30, 40};
     if (poly_modulus_degree <= 8192) {
         if (hamming_weight <= 1) {
             return {58, 36, 48};
@@ -319,8 +314,21 @@ std::vector<uint32_t> generate_random_numbers(uint32_t inbitlen, uint32_t start,
     else if (inbitlen == 32)
         mod = 2147483587;
     else {
-        std::cerr << "inbitaddr is not supported" << std::endl;
-        std::abort();
+        // Other widths: an odd multiplier is a permutation modulo
+        // 2^inbitlen, so the identifiers stay distinct inside the universe.
+        if (inbitlen == 0 || inbitlen > 32 ||
+            uint64_t(end) > (uint64_t(1) << inbitlen)) {
+            std::cerr << "input bit length " << inbitlen
+                      << " cannot hold the requested synthetic set"
+                      << std::endl;
+            std::abort();
+        }
+        const uint64_t mask = (uint64_t(1) << inbitlen) - 1;
+        std::vector<uint32_t> elements(end - start);
+        for (uint32_t i = start; i < end; ++i)
+            elements[i - start] = static_cast<uint32_t>(
+                (static_cast<uint64_t>(factor) * (i + 1)) & mask);
+        return elements;
     }
 
     std::vector<uint32_t> elements(end - start);

@@ -81,7 +81,7 @@ DensePSI+ (ABY) and SparsePSI (oblivious switching network) also use
 
 DensePSI and DensePSI+ print their options on an unknown option such as
 `--help`;
-[`src/sparse_psi_main.cpp`](src/sparse_psi_main.cpp) documents those of
+[`src/sparse_psi.cpp`](src/sparse_psi.cpp) documents those of
 SparsePSI.
 
 ### Optional features of DensePSI and DensePSI+
@@ -92,8 +92,7 @@ SparsePSI.
 | `-w 1` | One-hot selectors without ciphertext products. |
 | `PSI_NO_SELECTOR_REUSE=1` | Recover every selector with its own product tree instead of sharing products. |
 | `PSI_COEFF_MODULUS=b1,b2,...` | Set the coefficient-modulus prime sizes (`--coeff-modulus` takes precedence). |
-| `PSI_FIXED_CHAIN=1` | Use the `h = 4` chain at degree 8192 for every Hamming weight. |
-| `-i` up to 36 | Identifiers wider than 32 bits. |
+| `-i BITS` | Identifier universe `N = 2^BITS`, up to 36 bits; `-o` must be `BITS + 1 - a` (for example `-a 13 -o 12` with `-i 24`). |
 
 `python3 scripts/check_extensions.py --build-dir build` checks these features
 and the PermuteShare components on loopback.
@@ -102,8 +101,9 @@ and the PermuteShare components on loopback.
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Protocol implementations and the DensePSI/DensePSI+ driver (`main.cpp`) |
-| `src/sparse_psi_main.cpp` | SparsePSI driver |
+| `src/dense_psi.cpp` | DensePSI and DensePSI+ driver |
+| `src/sparse_psi.cpp` | SparsePSI driver |
+| `src/` | Protocol implementations shared by both drivers (`psi_common.h`, `client.h`, `server.h`, ...) |
 | `src/permute_share/` | PermuteShare output phase: Waksman network, oblivious switching network, flooding bounds |
 | `tests/` | Unit and regression tests run by `ctest` |
 | `scripts/` | Build, loopback run, benchmark, network emulation, and result scripts |
@@ -116,24 +116,3 @@ and the PermuteShare components on loopback.
 This is a research prototype. It is not hardened for production use, and it
 has the limitations stated in the paper, including the scheme-dependent
 circuit-privacy requirement.
-
-## License
-
-The license for the code outside `extern/` has not been decided yet. The
-vendored dependencies keep their own licenses, listed in
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-
-## Citation
-
-See also [`CITATION.cff`](CITATION.cff).
-
-```bibtex
-@inproceedings{liu2027scalable,
-  title     = {Scalable Unbalanced Private Set Intersection in Dense Regimes},
-  author    = {Liu, Kang and Zhang, Qizhi and Luo, Jiangnan and Cai, Quanwei and
-               Lin, Yu and Hong, Jue and Zhang, Yuan and Wu, Ye and Zhong, Sheng},
-  booktitle = {36th USENIX Security Symposium (USENIX Security 27)},
-  year      = {2027},
-  publisher = {USENIX Association}
-}
-```
