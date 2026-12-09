@@ -7,9 +7,16 @@ For a two-machine run, pass the client's and the server's results
 directories (copy one to the other host first); logs are matched by
 experiment id and repetition.
 
-Writes runs.csv (one row per repetition, every metric the binaries print)
-and summary.csv (arithmetic mean over repetitions) into the first
-directory, and prints the paper-facing columns for each experiment.
+Writes runs.csv (one row per repetition, every metric the binaries print,
+and its status) and summary.csv into the first directory, and prints the
+paper-facing columns for each experiment.
+
+A repetition counts as ok only if every status file bench.sh wrote for it
+says ok, the client found the expected intersection, and every paper-facing
+metric of its mode is present. Means in summary.csv use ok repetitions
+only; failed and incomplete repetitions are counted separately and their
+metrics never enter a mean. A repetition with logs but no status file (for
+example an interrupted run) counts as failed.
 Times are in seconds and communication in MB (10^6 bytes), as in the paper.
 """
 
@@ -22,6 +29,15 @@ from pathlib import Path
 ANALYSIS_LINE = re.compile(r"^\s+([a-z_]+)\s+=\s+(-?[0-9.eE+-]+)\s*(ms|MB)?\s*$")
 KV_PAIR = re.compile(r"([a-z_0-9]+)=(-?[0-9.eE+-]+)(?=\s|$)")
 REP_LOG = re.compile(r"^rep(\d+)-(server|client)\.log$")
+REP_STATUS = re.compile(r"^rep(\d+)\.(local|server|client)\.status$")
+
+# Paper-facing columns that an ok repetition must have, per mode.
+REQUIRED = {
+    "dense": ["offline_s", "online_s", "comm_MB", "query_resp_MB"],
+    "packed": ["offline_s", "online_s", "he_MB", "mpc_MB", "offline_comm_MB",
+               "lookup_ms", "mul_ms", "exposed_msb_ms"],
+    "sparse": ["offline_s", "online_s", "comm_MB"],
+}
 
 
 def parse_log(path):
@@ -108,6 +124,25 @@ def paper_columns(mode, m):
     return {k: v for k, v in out.items() if v is not None}
 
 
+def classify(mode, row, metrics, status_files):
+    """Returns (status, detail): ok, failed or incomplete."""
+    if not status_files:
+        return "failed", "no status file; run did not finish"
+    bad = [f"{role}: {text}" for role, text in status_files if text != "ok"]
+    if bad:
+        return "failed", "; ".join(bad)
+    found = metrics.get("client.intersection_found")
+    expected = metrics.get("client.intersection_expected")
+    if found is not None and found != expected:
+        return "failed", f"intersection {found:g}/{expected:g}"
+    if found is None:
+        return "incomplete", "no client log"
+    missing = [k for k in REQUIRED.get(mode, []) if k not in row]
+    if missing:
+        return "incomplete", "missing " + ",".join(missing)
+    return "ok", ""
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
@@ -115,6 +150,7 @@ def main(argv):
     dirs = [Path(a) for a in argv[1:]]
     experiments = {}
     runs = {}
+    statuses = {}
     for root in dirs:
         for exp_dir in sorted(p for p in root.iterdir() if p.is_dir()):
             meta = exp_dir / "experiment.tsv"
@@ -122,6 +158,13 @@ def main(argv):
                 fields = meta.read_text().strip().split("\t")
                 experiments[exp_dir.name] = fields
             for log in sorted(exp_dir.iterdir()):
+                status_match = REP_STATUS.match(log.name)
+                if status_match:
+                    key = (exp_dir.name, int(status_match.group(1)))
+                    statuses.setdefault(key, []).append(
+                        (status_match.group(2), log.read_text().strip()))
+                    runs.setdefault(key, {})
+                    continue
                 match = REP_LOG.match(log.name)
                 if not match:
                     continue
@@ -138,11 +181,15 @@ def main(argv):
         mode = fields[2]
         row = {"id": exp_id, "rep": rep}
         row.update(paper_columns(mode, metrics))
+        status, detail = classify(mode, row, metrics,
+                                  statuses.get((exp_id, rep), []))
+        row["status"] = status
+        row["status_detail"] = detail
         row.update(metrics)
         run_rows.append(row)
 
     out_dir = dirs[0]
-    columns = ["id", "rep"]
+    columns = ["id", "rep", "status", "status_detail"]
     for row in run_rows:
         for key in row:
             if key not in columns:
@@ -156,7 +203,8 @@ def main(argv):
     by_id = {}
     for row in run_rows:
         by_id.setdefault(row["id"], []).append(row)
-    for exp_id, rows in by_id.items():
+    for exp_id, all_rows in by_id.items():
+        rows = [r for r in all_rows if r["status"] == "ok"]
         fields = experiments.get(exp_id, [exp_id] + [""] * 10)
         fields += [""] * (11 - len(fields))
         entry = {
@@ -166,8 +214,10 @@ def main(argv):
             "seal_compression": fields[8],
             "poly_degree": fields[9], "coeff_modulus": fields[10],
             "repetitions": len(rows),
+            "failed": sum(r["status"] == "failed" for r in all_rows),
+            "incomplete": sum(r["status"] == "incomplete" for r in all_rows),
         }
-        for key in columns[2:]:
+        for key in columns[4:]:
             values = [r[key] for r in rows if isinstance(r.get(key), float)]
             if values:
                 entry[key] = statistics.fmean(values)
@@ -186,10 +236,19 @@ def main(argv):
     shown = ["offline_s", "online_s", "total_s", "comm_MB", "query_resp_MB", "he_MB", "mpc_MB",
              "online_comm_MB", "lookup_ms", "mul_ms", "exposed_msb_ms",
              "online_total_ms"]
-    print(f"Mean over repetitions (full data: {out_dir / 'summary.csv'})")
+    print(f"Mean over ok repetitions (full data: {out_dir / 'summary.csv'})")
     for entry in summary:
         parts = [f"{k}={entry[k]:.2f}" for k in shown if k in entry]
-        print(f"  {entry['id']:<28} n={entry['repetitions']} " + " ".join(parts))
+        bad = ""
+        if entry["failed"] or entry["incomplete"]:
+            bad = f" failed={entry['failed']} incomplete={entry['incomplete']}"
+        print(f"  {entry['id']:<28} n={entry['repetitions']}{bad} "
+              + " ".join(parts))
+    problems = [r for r in run_rows if r["status"] != "ok"]
+    if problems:
+        print("Excluded repetitions:")
+        for r in problems:
+            print(f"  {r['id']} rep {r['rep']}: {r['status']} ({r['status_detail']})")
     return 0
 
 

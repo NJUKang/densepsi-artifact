@@ -249,17 +249,23 @@ run_one() {
             ;;
     esac
 
+    # rep<N>.<role>.status records the outcome on this host; summarize.py
+    # averages only repetitions whose status files all say "ok".
+    local status_file="${dir}/rep${rep}.${ROLE}.status"
     if (( server_rc != 0 || client_rc != 0 )); then
+        printf 'fail exit server=%d client=%d\n' "${server_rc}" "${client_rc}" > "${status_file}"
         printf '[fail] %s rep %d (server=%d, client=%d); logs in %s\n' \
             "${id}" "${rep}" "${server_rc}" "${client_rc}" "${dir}" >&2
         return 1
     fi
     if [[ "${ROLE}" != server ]] &&
         ! grep -Fq "intersection_count = ${INTERSECTION}/${INTERSECTION}" "${client_log}"; then
+        printf 'fail intersection\n' > "${status_file}"
         printf '[fail] %s rep %d: unexpected intersection; see %s\n' \
             "${id}" "${rep}" "${client_log}" >&2
         return 1
     fi
+    printf 'ok\n' > "${status_file}"
     printf '[ok] %s rep %d/%d\n' "${id}" "${rep}" "${REPETITIONS}"
 }
 

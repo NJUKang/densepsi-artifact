@@ -204,9 +204,17 @@ size `N`, set sizes `NX`/`NY`, constant weight `h`, and network profile.
 Section 7.1 (DensePSI/DensePSI+: `D = b = 8192`, `k = 2`; SparsePSI:
 `D = b = 2^14`, `k = 2`, `h = 2`), 32 threads, and three repetitions, checks
 each intersection, and keeps all logs. `scripts/summarize.py` then writes
-`runs.csv` (every metric of every repetition) and `summary.csv` (arithmetic
-means), and prints the paper-facing columns: offline/online time in seconds
-and communication in MB (10^6 bytes).
+`runs.csv` (every metric and the status of every repetition) and
+`summary.csv` (arithmetic means), and prints the paper-facing columns:
+offline/online time in seconds and communication in MB (10^6 bytes).
+
+Each repetition leaves a `rep<N>.<role>.status` file. A repetition enters
+the means only if every status file says `ok`, the intersection is correct,
+and all paper-facing metrics of its mode are present. `summary.csv` reports
+`repetitions` (ok repetitions averaged), `failed` (a binary exited non-zero,
+the intersection was wrong, or the run never wrote a status), and
+`incomplete` (for example a client-only directory without the server logs);
+the excluded repetitions are listed with their reason.
 
 The DensePSI rows (Tables 2 and 4, Figure 4) report communication with
 SEAL's zstd serialization compression; the DensePSI+ and SparsePSI rows were
