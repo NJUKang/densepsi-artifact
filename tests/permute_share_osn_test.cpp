@@ -1,4 +1,4 @@
-// [Rebuttal, Nov 2026] Test added during the rebuttal: one OSN party; run by
+// Test: one OSN party; run by
 // scripts/check_extensions.py, which checks the two parties' shares.
 #include "osn.h"
 #include <fstream>

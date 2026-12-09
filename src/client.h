@@ -9,7 +9,7 @@
 #include "cuckoo_hashing.h"
 #include "defines.h"
 #include "utils.h"
-// [Rebuttal, Nov 2026] Noise-audit hooks (enabled only by AUDIT_DIR) and the
+// Noise-audit hooks (enabled only by AUDIT_DIR) and the
 // scaled seeded fingerprint encryption used by SparsePSI + PermuteShare.
 #include "audit_noise.h"
 #include "permute_share/flood.h"
@@ -25,8 +25,8 @@ struct client_ctx {
 #if PSI_MODE_2PARTY
     std::vector<uint16_t> client_multiplier_m;
     std::vector<uint16_t> client_bit;
-    // [Rebuttal, Nov 2026] Per-lane membership bits kept for the exact
-    // lane-by-lane correctness check in main.cpp.
+    // Per-lane membership bits kept for the exact
+    // lane-by-lane correctness check in dense_psi.cpp.
     std::vector<uint8_t> measured_bits;
 #endif
     std::vector<uint32_t> indexes_table;
@@ -62,7 +62,7 @@ client_make_request(client_ctx &client, const psi_params &params,
                           {}
 #endif
                     , bool include_relin_keys = true
-                    // [Rebuttal, Nov 2026] PermuteShare: correction factor for
+                    // PermuteShare: correction factor for
                     // the scaled seeded fingerprint ciphertext (1 = unchanged).
                     , uint64_t fingerprint_correction = 1
                     ) {
@@ -102,7 +102,7 @@ client_make_request(client_ctx &client, const psi_params &params,
 
     std::vector<std::vector<uint64_t>> client_data(
         2 * params.encoding_size, std::vector<uint64_t>(params.nbins, 0));
-    // [Rebuttal, Nov 2026] Selector ablation: hamming weight 1 is a plain
+    // Selector ablation: hamming weight 1 is a plain
     // one-hot selector and needs no constant-weight code table.
     std::vector<uint64_t> cwcode_table;
     if (params.weight != 1)
@@ -132,7 +132,7 @@ client_make_request(client_ctx &client, const psi_params &params,
 #else
         const uint64_t logical_index = cuckoo_hash_table[i];
 #endif
-        // [Rebuttal, Nov 2026] Selector ablation (hamming weight 1): set the
+        // Selector ablation (hamming weight 1): set the
         // one-hot row and column positions directly.
         if (params.weight == 1) {
             client_data[logical_index / params.col_size][i] = 1;
@@ -164,10 +164,10 @@ client_make_request(client_ctx &client, const psi_params &params,
     size_t relin_size = 0;
     size_t cts_size = 0;
 
-    // [Rebuttal, Nov 2026] Circuit-privacy experiment (REBUTTAL_CP=1): send
+    // Circuit-privacy experiment (PSI_CIRCUIT_PRIVACY=1): send
     // the public key so the server can flood the response; see
     // circuit_privacy.h. Its bytes are counted as query ciphertext traffic.
-    if (std::getenv("REBUTTAL_CP")) {
+    if (std::getenv("PSI_CIRCUIT_PRIVACY")) {
         const auto bytes = client.public_key.save(stream);
         cts_size += bytes;
         std::cout << "CP_PUBLIC_KEY_BYTES " << bytes << std::endl;
@@ -182,7 +182,7 @@ client_make_request(client_ctx &client, const psi_params &params,
 #if PSI_MODE_SPARSE
     seal::Plaintext fp;
     encoder.encode(fingerprint_table, fp);
-    // [Rebuttal, Nov 2026] PermuteShare aligns the fingerprint ciphertext's
+    // PermuteShare aligns the fingerprint ciphertext's
     // correction factor with the lookup output before flooding.
     if (fingerprint_correction == 1)
         cts_size += encryptor.encrypt_symmetric(fp).save(stream);
@@ -212,7 +212,7 @@ std::vector<uint64_t> client_analyze_response_noaby(const client_ctx &client,
 
     // unpack
     ct.load(params.context, stream);
-    // [Rebuttal, Nov 2026] Noise audit of the response stages; a no-op unless
+    // Noise audit of the response stages; a no-op unless
     // AUDIT_DIR is set (debug only, never set by the provided scripts).
     audit_lookup_stages(ct, params.context, client.secret_key,
                         client.public_key);
@@ -300,7 +300,7 @@ size_t client_analyze_response_mul_msb(
         if (bit)
             ++count;
     }
-    // [Rebuttal, Nov 2026] Keep the lane bits for the exact correctness check.
+    // Keep the lane bits for the exact correctness check.
     client.measured_bits = std::move(result.result_bits);
     return count;
 }

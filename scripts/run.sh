@@ -18,7 +18,7 @@ DENSE_ADDR_BITLEN="${DENSE_ADDR_BITLEN:-13}"
 DENSE_OUT_BITLEN="${DENSE_OUT_BITLEN:-12}"
 
 SPARSE_SERVER_ELEMENTS="${SPARSE_SERVER_ELEMENTS:-262144}"
-SPARSE_CLIENT_ELEMENTS="${SPARSE_CLIENT_ELEMENTS:-32}"
+SPARSE_CLIENT_ELEMENTS="${SPARSE_CLIENT_ELEMENTS:-1024}"
 SPARSE_INTERSECTION="${SPARSE_INTERSECTION:-8}"
 SPARSE_POLY_DEGREE="${SPARSE_POLY_DEGREE:-16384}"
 SPARSE_SOURCE_BITLEN="${SPARSE_SOURCE_BITLEN:-48}"
@@ -159,7 +159,7 @@ run_dense() {
 }
 
 run_packed() {
-    run_pair "DensePSI+ (${BIT_EXTRACTION})" "${BUILD_DIR}/DensePSI+" \
+    run_pair "DensePSI+" "${BUILD_DIR}/DensePSI+" \
         "${DENSE_INTERSECTION}" "${NEXT_PORT}" \
         -j "${THREADS}" -i "${DENSE_IN_BITLEN}" \
         -a "${DENSE_ADDR_BITLEN}" -o "${DENSE_OUT_BITLEN}" \
@@ -181,7 +181,7 @@ run_sparse() {
         sparse_args+=(--sparse-public-seed-file
                      "${SPARSE_PUBLIC_SEED_FILE}")
     fi
-    run_pair "SparsePSI" "${BUILD_DIR}/DensePSI_sparse" \
+    run_pair "SparsePSI" "${BUILD_DIR}/SparsePSI" \
         "${SPARSE_INTERSECTION}" "${NEXT_PORT}" \
         "${sparse_args[@]}"
     NEXT_PORT=$((NEXT_PORT + 2))

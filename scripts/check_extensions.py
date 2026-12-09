@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Loopback checks for the code added during the November 2026 rebuttal.
+"""Loopback checks for optional features and the PermuteShare output phase.
 
-[Rebuttal, Nov 2026] Starts separate server/client processes on loopback and
-checks: DensePSI and DensePSI+ with exact per-lane membership, the selector
-ablations (hamming weight 1 and REBUTTAL_NO_REUSE=1), DensePSI with
-public-bound response flooding (REBUTTAL_CP=1), SparsePSI with the
+Starts separate server/client processes on loopback and checks: DensePSI and DensePSI+ with exact per-lane membership, the selector
+ablations (hamming weight 1 and PSI_NO_SELECTOR_REUSE=1), DensePSI with
+public-bound response flooding (PSI_CIRCUIT_PRIVACY=1), SparsePSI with the
 PermuteShare output phase (matches and cross-party byte accounting), and the
 OSN output shares against the client's permutation.
 """
@@ -77,7 +76,7 @@ def check(mode, build, port, directory, env, timeout):
         require("intersection_count = 8/8" in client, "weight-1 intersection mismatch")
         require("SELECTOR_METRICS recovery_ms=0 ctct=0" in server,
                 "weight-1 selector metrics missing")
-        no_reuse = dict(env, REBUTTAL_NO_REUSE="1")
+        no_reuse = dict(env, PSI_NO_SELECTOR_REUSE="1")
         server, client = dense_pair(build / "DensePSI", port, directory,
                                     no_reuse, timeout)
         require("intersection_count = 8/8" in client, "no-reuse intersection mismatch")
@@ -85,16 +84,18 @@ def check(mode, build, port, directory, env, timeout):
     elif mode == "flooding":
         # Public-bound response flooding. The degree-8192 chain is too short
         # for the public bound, so this check uses degree 16384.
-        flood = dict(env, REBUTTAL_CP="1")
+        flood = dict(env, PSI_CIRCUIT_PRIVACY="1")
         server, client = dense_pair(build / "DensePSI", port, directory, flood,
                                     timeout, degree="16384")
         require("intersection_count = 8/8" in client, "flooded intersection mismatch")
         require("exact_lane_check=" in client, "missing exact lane check")
         require("CP_FLOOD ms=" in server, "server did not flood the response")
     elif mode == "sparse":
-        binary = str(build / "SparsePSI_PermuteShare")
-        common = ["18", "10", str(port), str(directory / "seed.bin"), "103"]
-        logs = run_pair([binary, "server", *common], [binary, "client", *common],
+        common = [str(build / "SparsePSI"), "-j", "4", "-s", str(1 << 18),
+                  "-c", str(1 << 10), "-n", "103", "-A", "127.0.0.1",
+                  "-P", str(port), "--sparse-public-seed-file",
+                  str(directory / "seed.bin")]
+        logs = run_pair([*common, "-S"], [*common, "-C"],
                         directory, env, timeout)
         metrics = []
         for log in logs:
@@ -140,8 +141,8 @@ def main():
     modes = (("dense", "packed", "selector", "flooding", "sparse", "osn")
              if args.mode == "all" else (args.mode,))
     env = dict(os.environ)
-    for key in ("AUDIT_DIR", "REBUTTAL_CP", "REBUTTAL_NO_REUSE",
-                "REBUTTAL_CHAIN", "REBUTTAL_MATCH_CHAIN", "REVIEW_BETA",
+    for key in ("AUDIT_DIR", "PSI_CIRCUIT_PRIVACY", "PSI_NO_SELECTOR_REUSE",
+                "PSI_COEFF_MODULUS",
                 "PS_HOST"):
         env.pop(key, None)
     env["PS_REBALANCED"] = "1"

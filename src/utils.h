@@ -65,11 +65,8 @@ struct create_psi_params_arg {
 
 std::vector<int> choose_ciphertext_modulus(uint32_t hamming_weight,
                                            uint32_t poly_modulus_degree) {
-    // [Rebuttal, Nov 2026] Experiment overrides for the HE coefficient chain:
-    // REBUTTAL_CHAIN="b1,b2,..." sets the prime bit sizes explicitly, and
-    // REBUTTAL_MATCH_CHAIN=1 holds the Table 5 chain fixed at degree 8192 so
-    // that selector ablations with different hamming weights are comparable.
-    if (const char *text = std::getenv("REBUTTAL_CHAIN")) {
+    // PSI_COEFF_MODULUS="b1,b2,..." sets the prime bit sizes explicitly.
+    if (const char *text = std::getenv("PSI_COEFF_MODULUS")) {
         std::vector<int> bits;
         std::stringstream input(text);
         std::string field;
@@ -79,8 +76,6 @@ std::vector<int> choose_ciphertext_modulus(uint32_t hamming_weight,
             throw std::runtime_error("empty modulus chain");
         return bits;
     }
-    if (std::getenv("REBUTTAL_MATCH_CHAIN") && poly_modulus_degree == 8192)
-        return {58, 30, 30, 30, 30, 40};
     if (poly_modulus_degree <= 8192) {
         if (hamming_weight <= 1) {
             return {58, 36, 48};
@@ -96,7 +91,7 @@ std::vector<int> choose_ciphertext_modulus(uint32_t hamming_weight,
         }
     } else {
 #if PSI_MODE_SPARSE
-        // [Rebuttal, Nov 2026] Degree-32768 chains for the noise audit, and
+        // Degree-32768 chains for the noise audit, and
         // the rebalanced degree-16384 chain (PS_REBALANCED=1) used by the
         // flooded SparsePSI + PermuteShare experiments.
         if (poly_modulus_degree == 32768) {
@@ -140,7 +135,7 @@ psi_params create_psi_params(create_psi_params_arg arg) {
 #endif
     size_t row_size = compute_row_size(maxbinsize);
     size_t col_size = compute_row_size(maxbinsize);
-    // [Rebuttal, Nov 2026] Hamming weight 1 (selector ablation) uses one
+    // Hamming weight 1 (selector ablation) uses one
     // ciphertext per row/column.
     size_t encoding_size =
         arg.hamming_weight == 1
@@ -187,14 +182,14 @@ psi_params create_psi_params(create_psi_params_arg arg) {
             .poly_modulus_degree = arg.poly_modulus_degree,
             .ciphertext_modulus = ciphertext_modulus,
             .hs = hs,
-            // [Rebuttal, Nov 2026] Request 128-bit classical security
+            // Request 128-bit classical security
             // explicitly (SEAL's default, made visible for the audit).
             .context = seal::SEALContext(params, true,
                                          seal::sec_level_type::tc128)};
 }
 
 void print_psi_params(const psi_params params) {
-    // [Rebuttal, Nov 2026] Reject invalid HE parameters before running and
+    // Reject invalid HE parameters before running and
     // report the security level that SEAL enforced.
     if (!params.context.parameters_set())
         throw std::runtime_error(params.context.parameter_error_message());
@@ -258,7 +253,7 @@ struct psi_analysis {
     uint64_t client_setup_time;
     uint64_t client_online_time;
 #if !PSI_MODE_2PARTY
-    // [Rebuttal, Nov 2026] End-to-end online time for the E2E_METRICS line of
+    // End-to-end online time for the E2E_METRICS line of
     // DensePSI (DensePSI+ already reports it below).
     double online_total_time;
 #endif
@@ -319,8 +314,21 @@ std::vector<uint32_t> generate_random_numbers(uint32_t inbitlen, uint32_t start,
     else if (inbitlen == 32)
         mod = 2147483587;
     else {
-        std::cerr << "inbitaddr is not supported" << std::endl;
-        std::abort();
+        // Other widths: an odd multiplier is a permutation modulo
+        // 2^inbitlen, so the identifiers stay distinct inside the universe.
+        if (inbitlen == 0 || inbitlen > 32 ||
+            uint64_t(end) > (uint64_t(1) << inbitlen)) {
+            std::cerr << "input bit length " << inbitlen
+                      << " cannot hold the requested synthetic set"
+                      << std::endl;
+            std::abort();
+        }
+        const uint64_t mask = (uint64_t(1) << inbitlen) - 1;
+        std::vector<uint32_t> elements(end - start);
+        for (uint32_t i = start; i < end; ++i)
+            elements[i - start] = static_cast<uint32_t>(
+                (static_cast<uint64_t>(factor) * (i + 1)) & mask);
+        return elements;
     }
 
     std::vector<uint32_t> elements(end - start);

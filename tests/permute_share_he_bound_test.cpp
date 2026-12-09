@@ -1,10 +1,8 @@
-// [Rebuttal, Nov 2026] Test added during the rebuttal: measured noise of the
+// Test: measured noise of the
 // lookup and aggregation ciphertexts stays within the public bounds before
 // and after flooding, and flooding preserves every slot.
 // Test-only one-process harness: secret-key norms never influence flood widths.
-#define main sparse_reference_main
-#include "main.cpp"
-#undef main
+#include "psi_common.h"
 
 int main()try{
     omp_set_num_threads(4);ps::Rng rng;

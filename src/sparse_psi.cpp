@@ -1,10 +1,21 @@
-// [Rebuttal, Nov 2026] SparsePSI_PermuteShare driver, added during the
-// rebuttal. Runs SparsePSI with fresh OSN/OT and response flooding as two
-// separate processes; reuses the SparsePSI lookup from src/main.cpp.
-// Two-process prototype. No plaintext shares or keys are exported.
-#define main sparse_reference_main
-#include "../main.cpp"
-#undef main
+// SparsePSI driver: Cuckoo-based compression (Section 5) with the
+// PermuteShare output phase.
+//
+// The PermuteShare output phase uses a fresh oblivious switching network
+// (OSN) with IKNP OT, additive masking of the lookup, and response flooding
+// sized from public noise bounds. The two parties run as separate
+// processes; the SparsePSI lookup functions come from psi_common.h. No
+// plaintext shares or keys are exported.
+//
+// Command line (the same flags as DensePSI where they apply):
+//   SparsePSI -S|-C -A ADDR -P PORT -s NX -c NY [-n INTERSECTION] [-j THREADS]
+//             [--source-bitlen LOG2_N] [--sparse-public-seed-file PATH]
+// The HE connection uses PORT and the OSN uses PORT+1. NX and NY must be
+// powers of two with 2^18 <= NX <= 2^28 and 2^10 <= NY <= 2^12. The validated
+// parameters are fixed: epsilon = 0.2, D = b = 16384, k = 2, h = 2; the
+// options -e, -p, -h, and -w are accepted only with these values.
+#include "psi_common.h"
+#include <bit>
 #include "osn.h"
 #include <netinet/tcp.h>
 #include <map>
@@ -23,13 +34,58 @@ struct Wire {
     seal::Ciphertext ct(const seal::SEALContext& context,const std::string& name){std::stringstream s(blob(name));seal::Ciphertext c;c.load(context,s);return c;}
 };
 
+namespace {
+size_t exact_log2(size_t value,const char* what){
+    ps::require(value>0&&(value&(value-1))==0,(std::string(what)+" must be a power of two").c_str());
+    return size_t(std::countr_zero(value));
+}
+void require_fixed(const char* name,double value,double expected){
+    ps::require(value==expected,(std::string(name)+" is fixed to the validated value "+std::to_string(expected)).c_str());
+}
+} // namespace
+
 int main(int argc,char** argv)try{
-    ps::require(argc==7,"ps-main server|client nx_exp ny_exp port seedfile intersection");
-    bool server=std::string(argv[1])=="server";size_t x=std::stoul(argv[2]),y=std::stoul(argv[3]);
-    auto port=uint16_t(std::stoul(argv[4]));size_t I=std::stoul(argv[6]);
-    ps::require(x>=18&&x<=28&&y>=10&&y<=12&&I<=(size_t(1)<<y),"profile");
+    bool server=false,client_role=false;std::string address="127.0.0.1",seed_file;
+    uint16_t port=9998;size_t NX=0,NYarg=0,I=103;int threads=32;uint32_t source_bitlen=64;
+    static option options[]={
+        {"server",no_argument,nullptr,'S'},{"client",no_argument,nullptr,'C'},
+        {"address",required_argument,nullptr,'A'},{"port",required_argument,nullptr,'P'},
+        {"server-neles",required_argument,nullptr,'s'},{"client-neles",required_argument,nullptr,'c'},
+        {"intersection",required_argument,nullptr,'n'},{"threads",required_argument,nullptr,'j'},
+        {"epsilon",required_argument,nullptr,'e'},{"poly-degree",required_argument,nullptr,'p'},
+        {"nhashfuns",required_argument,nullptr,'h'},{"hamming-weight",required_argument,nullptr,'w'},
+        {"source-bitlen",required_argument,nullptr,1001},
+        {"sparse-public-seed-file",required_argument,nullptr,1002},{nullptr,0,nullptr,0}};
+    for(int opt;(opt=getopt_long(argc,argv,"SCA:P:s:c:n:j:e:p:h:w:",options,nullptr))!=-1;){
+        switch(opt){
+            case 'S':server=true;break;
+            case 'C':client_role=true;break;
+            case 'A':address=optarg;break;
+            case 'P':port=uint16_t(std::stoul(optarg));break;
+            case 's':NX=std::stoul(optarg);break;
+            case 'c':NYarg=std::stoul(optarg);break;
+            case 'n':I=std::stoul(optarg);break;
+            case 'j':threads=std::stoi(optarg);break;
+            case 'e':require_fixed("epsilon",std::stod(optarg),0.2);break;
+            case 'p':require_fixed("poly-degree",std::stod(optarg),16384);break;
+            case 'h':require_fixed("nhashfuns",std::stod(optarg),2);break;
+            case 'w':require_fixed("hamming-weight",std::stod(optarg),2);break;
+            case 1001:source_bitlen=uint32_t(std::stoul(optarg));break;
+            case 1002:seed_file=optarg;break;
+            default:
+                std::cerr<<"usage: SparsePSI -S|-C -A ADDR -P PORT -s NX -c NY [-n INTERSECTION] [-j THREADS]\n"
+                           "                 [--source-bitlen LOG2_N] [--sparse-public-seed-file PATH]\n";
+                return 2;
+        }
+    }
+    ps::require(server!=client_role,"choose exactly one of -S and -C");
+    ps::require(NX>0&&NYarg>0,"-s and -c are required");
+    size_t x=exact_log2(NX,"-s"),y=exact_log2(NYarg,"-c");
+    ps::require(x>=18&&x<=28&&y>=10&&y<=12&&I<=NYarg,"supported profile: 2^18 <= NX <= 2^28, 2^10 <= NY <= 2^12, intersection <= NY");
+    ps::require(threads>0,"-j must be positive");
+    ps::require(source_bitlen>x&&source_bitlen<=64,"--source-bitlen must exceed log2(NX) and be at most 64");
     ps::require(!std::getenv("AUDIT_DIR"),"debug share/ciphertext exports must be disabled");
-    omp_set_num_threads(32);std::cout<<std::unitbuf<<std::setprecision(10);
+    omp_set_num_threads(threads);std::cout<<std::unitbuf<<std::setprecision(10);
     auto params=create_psi_params({.inbitlen=x+1,.addrbitlen=14,.outbitlen=x-12,.nhashfuns=2,
         .server_neles=size_t(1)<<x,.client_neles=size_t(1)<<y,.epsilon=0.2,.hamming_weight=2,.poly_modulus_degree=16384});
     const size_t D=16384,n=3*D,NY=params.client_neles;
@@ -37,11 +93,11 @@ int main(int argc,char** argv)try{
     ps::require(plan.fits(plan.lookup,plan.first_width)&&plan.fits(plan.aggregation,plan.final_width),"public 40-bit flooding bound does not fit this modulus chain");
     // Synthetic input creation and context construction are outside protocol timing.
     auto data=generate_random_longlong(server?0:params.server_neles-I,
-        server?params.server_neles:params.server_neles-I+NY,64);
+        server?params.server_neles:params.server_neles-I+NY,source_bitlen);
+    const char* host=address.c_str();
     int fd;
-    const char* host=std::getenv("PS_HOST");if(!host)host="127.0.0.1";
     std::cout<<"PS_READY role="<<(server?"server":"client")<<"\n";
-    if(server){int listener=create_server_socket("0.0.0.0",port);fd=accept(listener,nullptr,nullptr);close(listener);}
+    if(server){int listener=create_server_socket(host,port);fd=accept(listener,nullptr,nullptr);close(listener);}
     else fd=create_client_socket(host,port);
     ps::require(fd>=0,"HE connection");int one=1;setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&one,sizeof(one));
     Wire wire{fd,server};wire.barrier();wire.sent=wire.received=0;
@@ -50,8 +106,8 @@ int main(int argc,char** argv)try{
     double table_ms=0,key_ms=0,permutation_ms=0,lookup_ms=0,flood_ms=0,aggregate_ms=0,route_ms=0,query_ms=0;
     if(server){
         sparse_csprng srng;
-        if(std::filesystem::exists(argv[5]))seed=load_sparse_public_seed_file(argv[5]);
-        else{seed=generate_sparse_public_seed(srng);write_sparse_public_seed_file(argv[5],serialize_sparse_public_seed(seed));}
+        if(!seed_file.empty()&&std::filesystem::exists(seed_file))seed=load_sparse_public_seed_file(seed_file);
+        else{seed=generate_sparse_public_seed(srng);if(!seed_file.empty())write_sparse_public_seed_file(seed_file,serialize_sparse_public_seed(seed));}
         auto seed_wire=serialize_sparse_public_seed(seed);wire.send_blob(std::string_view((char*)seed_wire.data(),seed_wire.size()),"seed");
     }else{
         auto seed_wire=wire.blob("seed");seed=deserialize_sparse_public_seed(std::vector<uint8_t>(seed_wire.begin(),seed_wire.end()));
@@ -71,7 +127,7 @@ int main(int argc,char** argv)try{
         std::stringstream pkbytes(wire.blob("public_key"));pk.load(params.context,pkbytes);
     }
     std::cout<<"PREPARED role="<<(server?"server":"client")<<" key_ms="<<key_ms<<" table_ms="<<table_ms<<" permutation_ms="<<permutation_ms<<"\n";
-    wire.barrier();auto osn=ps::osn(server,server?"0.0.0.0":host,port+1,n);
+    wire.barrier();auto osn=ps::osn(server,host,port+1,n);
     wire.barrier();double offline_ms=ps::ms(offline_start);
     uint64_t offline_sent=wire.sent+osn.sent,offline_received=wire.received+osn.received;
     wire.sent=wire.received=0;auto online_start=ps::Clock::now();
@@ -120,6 +176,7 @@ int main(int argc,char** argv)try{
         size_t errors=0;for(size_t i=0;i<NY;++i){bool match=block[i]==0;matches+=match;errors+=match!=(i<I);}uint8_t okay=errors==0;wire.send(&okay,1);ps::require(okay,"membership output mismatch");
     }
     double online_ms=ps::ms(online_start);
+    if(!server)std::cout<<"intersection_count = "<<matches<<"/"<<I<<"\n";
     std::cout<<"PS_METRICS role="<<(server?"server":"client")<<" nx_exp="<<x<<" ny_exp="<<y<<" matches="<<matches
         <<" offline_ms="<<offline_ms<<" online_ms="<<online_ms<<" total_ms="<<offline_ms+online_ms
         <<" offline_sent="<<offline_sent<<" offline_received="<<offline_received<<" online_sent="<<wire.sent<<" online_received="<<wire.received

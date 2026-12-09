@@ -50,8 +50,8 @@ def parse_log(path):
         if line.strip() == "Analysis":
             in_analysis = True
             continue
-        if line.startswith("E2E_METRICS") or line.startswith("SPARSE_COMM"):
-            tag = "e2e" if line.startswith("E2E") else "sparse_comm"
+        if line.startswith(("E2E_METRICS", "PS_METRICS")):
+            tag = "e2e" if line.startswith("E2E") else "ps"
             for key, value in KV_PAIR.findall(line):
                 metrics[f"{role}.{tag}.{key}"] = float(value)
             continue
@@ -96,10 +96,15 @@ def paper_columns(mode, m):
         out["online_s"] = ms("client.e2e.online_total_time")
         if out["offline_s"] is not None and out["online_s"] is not None:
             out["total_s"] = out["offline_s"] + out["online_s"]
+        # Table 6 breaks one online run into lookup, MUL, and exposed MSB
+        # time. All four columns come from the server, so they share one
+        # timeline: the server's online window starts when the client
+        # connects and ends when the server finishes MSB extraction.
+        # (online_s above is the client's end-to-end time, as in Table 5.)
         out["lookup_ms"] = get("server.e2e.he_online_time")
-        out["mul_ms"] = get("client.mpc_mul_wall_time")
-        out["exposed_msb_ms"] = get("client.e2e.exposed_mpc_time")
-        out["online_total_ms"] = get("client.e2e.online_total_time")
+        out["mul_ms"] = get("server.mpc_mul_wall_time")
+        out["exposed_msb_ms"] = get("server.e2e.exposed_mpc_time")
+        out["online_total_ms"] = get("server.e2e.online_total_time")
         he = [get("client.e2e.he_comm"), get("server.e2e.he_comm")]
         # The paper's MPC column counts ABY's setup (OT extension) and online
         # traffic of both parties; the Base-OT payload is offline.
@@ -114,14 +119,27 @@ def paper_columns(mode, m):
             out["online_comm_MB"] = out["he_MB"] + out["mpc_MB"]
         if all(v is not None for v in base):
             out["offline_comm_MB"] = sum(base) / 1e6
+        if "online_comm_MB" in out and "offline_comm_MB" in out:
+            out["total_comm_MB"] = out["online_comm_MB"] + out["offline_comm_MB"]
     elif mode == "sparse":
-        out["offline_s"] = ms("server.setup_time")
-        out["online_s"] = ms("server.online_time")
-        out["client_online_s"] = ms("client.online_time")
-        wire = get("client.sparse_comm.total_wire")
-        if wire is None:
-            wire = get("server.sparse_comm.total_wire")
-        out["comm_MB"] = None if wire is None else wire / 1e6
+        # SparsePSI with the PermuteShare output phase (PS_METRICS line).
+        # offline = public seed, key transfer, permutation expansion, server
+        # Cuckoo table, and the OSN; online = queries, flooded lookups, and
+        # the aggregation. table_s is the Cuckoo-table construction alone,
+        # which is what the original Table 3 reported as offline time.
+        out["offline_s"] = ms("server.ps.offline_ms")
+        out["online_s"] = ms("server.ps.online_ms")
+        out["client_online_s"] = ms("client.ps.online_ms")
+        out["table_s"] = ms("server.ps.table_ms")
+        out["flood_s"] = ms("server.ps.flood_ms")
+        parts = [get(f"server.ps.{phase}_{direction}")
+                 for phase in ("offline", "online")
+                 for direction in ("sent", "received")]
+        if all(p is not None for p in parts):
+            out["comm_MB"] = sum(parts) / 1e6
+        osn = [get("server.ps.osn_sent"), get("server.ps.osn_received")]
+        if all(p is not None for p in osn):
+            out["osn_MB"] = sum(osn) / 1e6
     return {k: v for k, v in out.items() if v is not None}
 
 
@@ -214,14 +232,15 @@ def main(argv):
         by_id.setdefault(row["id"], []).append(row)
     for exp_id, all_rows in by_id.items():
         rows = [r for r in all_rows if r["status"] == "ok"]
-        fields = experiments.get(exp_id, [exp_id] + [""] * 10)
-        fields += [""] * (11 - len(fields))
+        fields = experiments.get(exp_id, [exp_id] + [""] * 11)
+        fields += [""] * (12 - len(fields))
         entry = {
             "id": exp_id, "table": fields[1], "mode": fields[2],
             "network": fields[3], "log2_N": fields[4], "log2_NX": fields[5],
             "log2_NY": fields[6], "h": fields[7],
             "seal_compression": fields[8],
             "poly_degree": fields[9], "coeff_modulus": fields[10],
+            "k": fields[11] or "2",
             "repetitions": len(rows),
             "failed": sum(r["status"] == "failed" for r in all_rows),
             "incomplete": sum(r["status"] == "incomplete" for r in all_rows),
@@ -242,8 +261,9 @@ def main(argv):
         writer.writeheader()
         writer.writerows(summary)
 
-    shown = ["offline_s", "online_s", "total_s", "comm_MB", "query_resp_MB", "he_MB", "mpc_MB",
-             "online_comm_MB", "lookup_ms", "mul_ms", "exposed_msb_ms",
+    shown = ["offline_s", "online_s", "total_s", "table_s", "comm_MB", "osn_MB",
+             "query_resp_MB", "he_MB", "mpc_MB",
+             "online_comm_MB", "total_comm_MB", "lookup_ms", "mul_ms", "exposed_msb_ms",
              "online_total_ms"]
     print(f"Mean over ok repetitions (full data: {out_dir / 'summary.csv'})")
     for entry in summary:

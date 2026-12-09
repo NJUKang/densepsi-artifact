@@ -1,74 +1,85 @@
 # Benchmark matrix for the paper's evaluation (Section 7 and Appendix C).
-# Columns: id table mode network log2_N log2_NX log2_NY hamming_weight seal_compression poly_degree coeff_modulus
-# mode: dense=DensePSI, packed=DensePSI+, sparse=DensePSI_sparse (SparsePSI).
+# Columns: id table mode network log2_N log2_NX log2_NY hamming_weight seal_compression poly_degree coeff_modulus k
+# mode: dense=DensePSI, packed=DensePSI+, sparse=SparsePSI.
 # network: the profile the paper reports for this row (lan or wan); see scripts/netem.sh.
 # Fixed parameters (Section 7.1) are set in scripts/bench.sh.
 # seal_compression: zstd for DensePSI rows (Tables 2 and 4, Figure 4), whose
 # reported communication uses SEAL zstd serialization; none for the
 # DensePSI+ and SparsePSI rows, which were measured without compression.
-# poly_degree: D; DensePSI/DensePSI+ use b = D bins and k = 2.
+# poly_degree: D; DensePSI/DensePSI+ use b = D bins.
+# k: number of Cuckoo hash functions (2 except where noted).
 # coeff_modulus: comma-separated prime bit sizes, or default for the chain the
 # binary selects from h.
-# fig4 rows reproduce Appendix C (Figure 4): NX = 2^20, NY = 2^10, D = 8192
-# with chains 58,36,36,48 (h=2) and 58,36,36,36,48 (h=3,4); D = 16384 with
-# 58,36,36,36,36,48 for h >= 5. Figure 4 reports query plus response
+# fig4 rows reproduce Appendix C (Figure 4): NX = 2^20, NY = 2^10. For h <= 4
+# they use D = 8192 and the chain the binary selects by default, as in Tables
+# 2 and 4-6: 58,36,36,48 (h=2) and 58,30,30,30,30,40 (h=3,4). For h >= 5 the
+# depth does not fit SEAL's 128-bit bound at D = 8192, so those rows use
+# D = 16384 with 58,36,36,36,36,36,48. Figure 4 reports query plus response
 # ciphertexts without the relinearization keys (column query_resp_MB).
-t2-dense-N24-NX16	table2	dense	lan	24	16	10	4	zstd	8192	default
-t2-dense-N24-NX18	table2	dense	lan	24	18	10	4	zstd	8192	default
-t2-dense-N24-NX20	table2	dense	lan	24	20	10	4	zstd	8192	default
-t2-dense-N24-NX22	table2	dense	lan	24	22	10	4	zstd	8192	default
-t2-dense-N32-NX24	table2	dense	lan	32	24	10	4	zstd	8192	default
-t2-dense-N32-NX26	table2	dense	lan	32	26	10	4	zstd	8192	default
-t2-dense-N32-NX28	table2	dense	lan	32	28	10	4	zstd	8192	default
-t2-dense-N32-NX30	table2	dense	lan	32	30	10	4	zstd	8192	default
-t3-sparse-N64-NX18-NY10	table3	sparse	lan	64	18	10	2	none	16384	default
-t3-sparse-N64-NX20-NY10	table3	sparse	lan	64	20	10	2	none	16384	default
-t3-sparse-N48-NX22-NY10	table3	sparse	lan	48	22	10	2	none	16384	default
-t3-sparse-N64-NX22-NY10	table3	sparse	lan	64	22	10	2	none	16384	default
-t3-sparse-N48-NX22-NY12	table3	sparse	lan	48	22	12	2	none	16384	default
-t3-sparse-N64-NX22-NY12	table3	sparse	lan	64	22	12	2	none	16384	default
-t3-sparse-N64-NX26-NY10	table3	sparse	lan	64	26	10	2	none	16384	default
-t3-sparse-N64-NX28-NY10	table3	sparse	lan	64	28	10	2	none	16384	default
-t4-dense-NX24-NY10	table4	dense	lan	32	24	10	4	zstd	8192	default
-t4-packed-NX24-NY10	table4	packed	lan	32	24	10	4	none	8192	default
-t4-dense-NX24-NY12	table4	dense	lan	32	24	12	4	zstd	8192	default
-t4-packed-NX24-NY12	table4	packed	lan	32	24	12	4	none	8192	default
-t4-dense-NX28-NY10	table4	dense	lan	32	28	10	4	zstd	8192	default
-t4-packed-NX28-NY10	table4	packed	lan	32	28	10	4	none	8192	default
-t4-dense-NX28-NY12	table4	dense	lan	32	28	12	4	zstd	8192	default
-t4-packed-NX28-NY12	table4	packed	lan	32	28	12	4	none	8192	default
-t5-packed-lan-NX26-NY10	table5	packed	lan	32	26	10	4	none	8192	default
-t5-packed-lan-NX26-NY12	table5	packed	lan	32	26	12	4	none	8192	default
-t5-packed-lan-NX28-NY10	table5	packed	lan	32	28	10	4	none	8192	default
-t5-packed-lan-NX28-NY12	table5	packed	lan	32	28	12	4	none	8192	default
-t5-packed-lan-NX30-NY10	table5	packed	lan	32	30	10	4	none	8192	default
-t5-packed-wan-NX26-NY10	table5	packed	wan	32	26	10	4	none	8192	default
-t5-packed-wan-NX26-NY12	table5	packed	wan	32	26	12	4	none	8192	default
-t5-packed-wan-NX28-NY10	table5	packed	wan	32	28	10	4	none	8192	default
-t5-packed-wan-NX28-NY12	table5	packed	wan	32	28	12	4	none	8192	default
-t5-packed-wan-NX30-NY10	table5	packed	wan	32	30	10	4	none	8192	default
-t6-packed-lan-N24-NX20	table6	packed	lan	24	20	10	4	none	8192	default
-t6-packed-lan-N32-NX28	table6	packed	lan	32	28	10	4	none	8192	default
-t6-packed-wan-N24-NX20	table6	packed	wan	24	20	10	4	none	8192	default
-t6-packed-wan-N32-NX28	table6	packed	wan	32	28	10	4	none	8192	default
-fig4-dense-N28-h2	fig4	dense	lan	28	20	10	2	zstd	8192	58,36,36,48
-fig4-dense-N28-h3	fig4	dense	lan	28	20	10	3	zstd	8192	58,36,36,36,48
-fig4-dense-N28-h4	fig4	dense	lan	28	20	10	4	zstd	8192	58,36,36,36,48
-fig4-dense-N28-h5	fig4	dense	lan	28	20	10	5	zstd	16384	58,36,36,36,36,48
-fig4-dense-N28-h6	fig4	dense	lan	28	20	10	6	zstd	16384	58,36,36,36,36,48
-fig4-dense-N28-h7	fig4	dense	lan	28	20	10	7	zstd	16384	58,36,36,36,36,48
-fig4-dense-N28-h8	fig4	dense	lan	28	20	10	8	zstd	16384	58,36,36,36,36,48
-fig4-dense-N30-h2	fig4	dense	lan	30	20	10	2	zstd	8192	58,36,36,48
-fig4-dense-N30-h3	fig4	dense	lan	30	20	10	3	zstd	8192	58,36,36,36,48
-fig4-dense-N30-h4	fig4	dense	lan	30	20	10	4	zstd	8192	58,36,36,36,48
-fig4-dense-N30-h5	fig4	dense	lan	30	20	10	5	zstd	16384	58,36,36,36,36,48
-fig4-dense-N30-h6	fig4	dense	lan	30	20	10	6	zstd	16384	58,36,36,36,36,48
-fig4-dense-N30-h7	fig4	dense	lan	30	20	10	7	zstd	16384	58,36,36,36,36,48
-fig4-dense-N30-h8	fig4	dense	lan	30	20	10	8	zstd	16384	58,36,36,36,36,48
-fig4-dense-N32-h2	fig4	dense	lan	32	20	10	2	zstd	8192	58,36,36,48
-fig4-dense-N32-h3	fig4	dense	lan	32	20	10	3	zstd	8192	58,36,36,36,48
-fig4-dense-N32-h4	fig4	dense	lan	32	20	10	4	zstd	8192	58,36,36,36,48
-fig4-dense-N32-h5	fig4	dense	lan	32	20	10	5	zstd	16384	58,36,36,36,36,48
-fig4-dense-N32-h6	fig4	dense	lan	32	20	10	6	zstd	16384	58,36,36,36,36,48
-fig4-dense-N32-h7	fig4	dense	lan	32	20	10	7	zstd	16384	58,36,36,36,36,48
-fig4-dense-N32-h8	fig4	dense	lan	32	20	10	8	zstd	16384	58,36,36,36,36,48
+t2-dense-N24-NX16	table2	dense	lan	24	16	10	4	zstd	8192	default	2
+t2-dense-N24-NX18	table2	dense	lan	24	18	10	4	zstd	8192	default	2
+t2-dense-N24-NX20	table2	dense	lan	24	20	10	4	zstd	8192	default	2
+t2-dense-N24-NX22	table2	dense	lan	24	22	10	4	zstd	8192	default	2
+t2-dense-N32-NX24	table2	dense	lan	32	24	10	4	zstd	8192	default	2
+t2-dense-N32-NX26	table2	dense	lan	32	26	10	4	zstd	8192	default	2
+t2-dense-N32-NX28	table2	dense	lan	32	28	10	4	zstd	8192	default	2
+t2-dense-N32-NX30	table2	dense	lan	32	30	10	4	zstd	8192	default	2
+t3-sparse-N64-NX18-NY10	table3	sparse	lan	64	18	10	2	none	16384	default	2
+t3-sparse-N64-NX20-NY10	table3	sparse	lan	64	20	10	2	none	16384	default	2
+t3-sparse-N48-NX22-NY10	table3	sparse	lan	48	22	10	2	none	16384	default	2
+t3-sparse-N64-NX22-NY10	table3	sparse	lan	64	22	10	2	none	16384	default	2
+t3-sparse-N48-NX22-NY12	table3	sparse	lan	48	22	12	2	none	16384	default	2
+t3-sparse-N64-NX22-NY12	table3	sparse	lan	64	22	12	2	none	16384	default	2
+t3-sparse-N64-NX26-NY10	table3	sparse	lan	64	26	10	2	none	16384	default	2
+t3-sparse-N64-NX28-NY10	table3	sparse	lan	64	28	10	2	none	16384	default	2
+t4-dense-NX24-NY10	table4	dense	lan	32	24	10	4	zstd	8192	default	2
+t4-packed-NX24-NY10	table4	packed	lan	32	24	10	4	none	8192	default	2
+t4-dense-NX24-NY12	table4	dense	lan	32	24	12	4	zstd	8192	default	2
+t4-packed-NX24-NY12	table4	packed	lan	32	24	12	4	none	8192	default	2
+t4-dense-NX28-NY10	table4	dense	lan	32	28	10	4	zstd	8192	default	2
+t4-packed-NX28-NY10	table4	packed	lan	32	28	10	4	none	8192	default	2
+t4-dense-NX28-NY12	table4	dense	lan	32	28	12	4	zstd	8192	default	2
+t4-packed-NX28-NY12	table4	packed	lan	32	28	12	4	none	8192	default	2
+t5-packed-lan-NX26-NY10	table5	packed	lan	32	26	10	4	none	8192	default	2
+t5-packed-lan-NX26-NY12	table5	packed	lan	32	26	12	4	none	8192	default	2
+t5-packed-lan-NX28-NY10	table5	packed	lan	32	28	10	4	none	8192	default	2
+t5-packed-lan-NX28-NY12	table5	packed	lan	32	28	12	4	none	8192	default	2
+t5-packed-lan-NX30-NY10	table5	packed	lan	32	30	10	4	none	8192	default	2
+t5-packed-wan-NX26-NY10	table5	packed	wan	32	26	10	4	none	8192	default	2
+t5-packed-wan-NX26-NY12	table5	packed	wan	32	26	12	4	none	8192	default	2
+t5-packed-wan-NX28-NY10	table5	packed	wan	32	28	10	4	none	8192	default	2
+t5-packed-wan-NX28-NY12	table5	packed	wan	32	28	12	4	none	8192	default	2
+t5-packed-wan-NX30-NY10	table5	packed	wan	32	30	10	4	none	8192	default	2
+t6-packed-lan-N24-NX20	table6	packed	lan	24	20	10	4	none	8192	default	2
+t6-packed-lan-N32-NX28	table6	packed	lan	32	28	10	4	none	8192	default	2
+t6-packed-wan-N24-NX20	table6	packed	wan	24	20	10	4	none	8192	default	2
+t6-packed-wan-N32-NX28	table6	packed	wan	32	28	10	4	none	8192	default	2
+fig4-dense-N28-h2	fig4	dense	lan	28	20	10	2	zstd	8192	58,36,36,48	2
+fig4-dense-N28-h3	fig4	dense	lan	28	20	10	3	zstd	8192	58,30,30,30,30,40	2
+fig4-dense-N28-h4	fig4	dense	lan	28	20	10	4	zstd	8192	58,30,30,30,30,40	2
+fig4-dense-N28-h5	fig4	dense	lan	28	20	10	5	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N28-h6	fig4	dense	lan	28	20	10	6	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N28-h7	fig4	dense	lan	28	20	10	7	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N28-h8	fig4	dense	lan	28	20	10	8	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N30-h2	fig4	dense	lan	30	20	10	2	zstd	8192	58,36,36,48	2
+fig4-dense-N30-h3	fig4	dense	lan	30	20	10	3	zstd	8192	58,30,30,30,30,40	2
+fig4-dense-N30-h4	fig4	dense	lan	30	20	10	4	zstd	8192	58,30,30,30,30,40	2
+fig4-dense-N30-h5	fig4	dense	lan	30	20	10	5	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N30-h6	fig4	dense	lan	30	20	10	6	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N30-h7	fig4	dense	lan	30	20	10	7	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N30-h8	fig4	dense	lan	30	20	10	8	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N32-h2	fig4	dense	lan	32	20	10	2	zstd	8192	58,36,36,48	2
+fig4-dense-N32-h3	fig4	dense	lan	32	20	10	3	zstd	8192	58,30,30,30,30,40	2
+fig4-dense-N32-h4	fig4	dense	lan	32	20	10	4	zstd	8192	58,30,30,30,30,40	2
+fig4-dense-N32-h5	fig4	dense	lan	32	20	10	5	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N32-h6	fig4	dense	lan	32	20	10	6	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N32-h7	fig4	dense	lan	32	20	10	7	zstd	16384	58,36,36,36,36,36,48	2
+fig4-dense-N32-h8	fig4	dense	lan	32	20	10	8	zstd	16384	58,36,36,36,36,36,48	2
+# ny rows: DensePSI+ at N = 2^32, NX = 2^26 with a small and a large client
+# set, measured during the review (not in Tables 2-6). NY = 2^8 uses the
+# Section 7.1 parameters; NY = 2^14 uses D = b = 32768 and k = 4 (load 0.5)
+# with the default degree-32768 chain.
+ny-packed-lan-NY8	ny	packed	lan	32	26	8	4	none	8192	default	2
+ny-packed-wan-NY8	ny	packed	wan	32	26	8	4	none	8192	default	2
+ny-packed-lan-NY14	ny	packed	lan	32	26	14	4	none	32768	60,50,50,45,45,50,50,60	4
+ny-packed-wan-NY14	ny	packed	wan	32	26	14	4	none	32768	60,50,50,45,45,50,50,60	4

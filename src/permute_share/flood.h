@@ -1,6 +1,5 @@
 #pragma once
-// [Rebuttal, Nov 2026] PermuteShare, added during the rebuttal: public noise
-// bounds for every SparsePSI response stage (BoundPlan), response flooding,
+// PermuteShare: public noise bounds for every SparsePSI response stage (BoundPlan), response flooding,
 // and the scaled seeded fingerprint encryption.
 #include "ps_common.h"
 #include <seal/seal.h>

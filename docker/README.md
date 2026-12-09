@@ -37,7 +37,7 @@ binary:
 
 ```text
 [ok] DensePSI: intersection_count = 8/8
-[ok] DensePSI+ (mul-msb): intersection_count = 8/8
+[ok] DensePSI+: intersection_count = 8/8
 [ok] SparsePSI: intersection_count = 8/8
 ```
 
@@ -49,7 +49,7 @@ docker run --rm -e THREADS=8 -e REPETITIONS=3 psi-artifact ./scripts/run.sh pack
 ```
 
 The unit tests (`ctest`) already ran during `docker build`. The loopback
-checks for the rebuttal additions (PermuteShare, flooding, exact checks) run
+checks for the optional features and the PermuteShare components run
 with:
 
 ```sh
@@ -84,6 +84,8 @@ docker run --rm -v "$PWD/results:/artifact/results" \
 
 To summarize again later, run
 `python3 scripts/summarize.py results/<dir>` on the host or in the container.
+`python3 scripts/compare.py results/<dir>` prints the means next to the
+values reported in the paper.
 
 ### LAN and WAN profiles
 
@@ -107,9 +109,9 @@ same host and the same thread count when comparing configurations.
 ## Two machines
 
 Use host networking so that the protocol ports are reachable from the other
-machine (`PORT + 2i`, and `PORT + 2i + 1` for DensePSI+; `PORT` defaults to
+machine (`PORT + 2i`, and `PORT + 2i + 1` for DensePSI+ and SparsePSI; `PORT` defaults to
 `20000`). With `--network host`, `netem.sh` shapes the host's interface, so
-apply it on the host as described in the main README. Start the server first:
+apply it on the host as described in [`bench/README.md`](../bench/README.md). Start the server first:
 
 ```sh
 # Server host
