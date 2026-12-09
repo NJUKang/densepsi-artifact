@@ -2,13 +2,14 @@
 #
 # Reproducible build and run environment for the PSI artifact.
 #
-#   docker build -t psi-artifact .
+#   docker build -f docker/Dockerfile -t psi-artifact .   # from the repository root
 #   docker run --rm psi-artifact                 # ./scripts/run.sh all
 #   docker run --rm -it psi-artifact bash        # interactive shell in /artifact
 #
 # The image matches the environment the artifact was verified on (Ubuntu 24.04,
 # GCC 13, CMake 3.28). All cryptographic dependencies are vendored under
 # extern/; apt is the only network access, and only during `docker build`.
+# docker/Dockerfile.dockerignore limits the build context.
 # See docker/README.md for benchmark and two-machine usage.
 
 ARG UBUNTU_VERSION=24.04

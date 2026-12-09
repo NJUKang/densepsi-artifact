@@ -1,11 +1,11 @@
-// Test: public flooding bounds
-// for both SparsePSI modulus chains, and scaled seeded encryption round trips.
+// Test: public flooding bounds for the SparsePSI modulus chain, and scaled
+// seeded encryption round trips.
 #include "flood.h"
 int main(){
-    for(int variant=0;variant<2;++variant){seal::EncryptionParameters p(seal::scheme_type::bgv);p.set_poly_modulus_degree(16384);
-        auto bits=variant?std::vector<int>{60,46,53,53,53,53,60,60}:std::vector<int>{60,53,53,53,53,53,53,60};
+    {seal::EncryptionParameters p(seal::scheme_type::bgv);p.set_poly_modulus_degree(16384);
+        auto bits=std::vector<int>{60,46,53,53,53,53,60,60};
         p.set_coeff_modulus(seal::CoeffModulus::Create(16384,bits));p.set_plain_modulus(ps::prime);seal::SEALContext ctx(p,true,seal::sec_level_type::tc128);
-        std::cout<<"PROFILE rebalanced="<<variant<<" tc128="<<ctx.parameters_set()<<"\n";
+        std::cout<<"PROFILE tc128="<<ctx.parameters_set()<<"\n";
         for(auto q:p.coeff_modulus())std::cout<<"PRIME "<<q.value()<<"\n";
         for(size_t row:{8,16,32,128,256}){std::cout<<"SHAPE rows="<<row<<" cols="<<row<<"\n";ps::BoundPlan bound(ctx,row,row);}
         seal::KeyGenerator kg(ctx);seal::PublicKey pk;kg.create_public_key(pk);seal::BatchEncoder encoder(ctx);seal::Evaluator ev(ctx);ps::Rng rng;

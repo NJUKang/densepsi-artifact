@@ -91,22 +91,11 @@ std::vector<int> choose_ciphertext_modulus(uint32_t hamming_weight,
         }
     } else {
 #if PSI_MODE_SPARSE
-        // Degree-32768 chains for the noise audit, and
-        // the rebalanced degree-16384 chain (PS_REBALANCED=1) used by the
-        // flooded SparsePSI + PermuteShare experiments.
-        if (poly_modulus_degree == 32768) {
-            if (std::getenv("AUDIT_SAME_CHAIN"))
-                return {60, 53, 53, 53, 53, 53, 53, 60};
-            return {60, 60, 53, 53, 53, 53, 53, 53, 60};
-        }
-        if (poly_modulus_degree == 16384) {
-            if (std::getenv("PS_REBALANCED"))
-                return {60, 46, 53, 53, 53, 53, 60, 60};
-            // 438 bits is SEAL's 128-bit-security limit at degree 16384.
-            // SparsePSI needs the full budget after moving its batching
-            // plaintext from 32 to 57 bits.
-            return {60, 53, 53, 53, 53, 53, 53, 60};
-        }
+        // SparsePSI with the PermuteShare output phase. 438 bits is SEAL's
+        // 128-bit-security limit at degree 16384; the split leaves more noise
+        // budget for the flooded lookup than an even 53-bit chain.
+        if (poly_modulus_degree == 16384)
+            return {60, 46, 53, 53, 53, 53, 60, 60};
 #endif
         // very brute force
         return {

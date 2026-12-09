@@ -1,9 +1,0 @@
-format=1
-
-ABY.url=https://github.com/encryptogroup/ABY.git
-ABY.commit=d8e69414d091cafc007e65a03ef30768ebaf723d
-ABY.ENCRYPTO_utils.commit=fd0efb26c28556ca9d6c1643bcbe2de7e070fefb
-ABY.OTExtension.commit=2057fb0d4cfd39674e7813bc98d6d0a863138fc4
-
-SEAL.url=https://github.com/microsoft/SEAL.git
-SEAL.commit=7a931d55ba84a40b85938f6ca3ac206f18654093
