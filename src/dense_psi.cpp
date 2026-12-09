@@ -156,7 +156,7 @@ int main(int argc, char *argv[]) {
                 << std::endl
                 << "== PSI ==" << std::endl
                 << "  --inbitlen/-i        Total bit-length for domain of "
-                   "definition (default 24, max 32)"
+                   "definition (default 24, max 36)"
                 << std::endl
                 << "  --addrbitlen/-a      Total bit-length for address "
                    "(default 13)"
