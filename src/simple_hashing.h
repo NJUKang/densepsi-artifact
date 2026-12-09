@@ -7,7 +7,7 @@
 #if PSI_MODE_2PARTY
 
 std::vector<std::vector<uint16_t>>
-simple_hash(const hash_state &hs, const std::span<uint32_t> &elements) {
+simple_hash(const hash_state &hs, const std::span<psi_element_t> &elements) {
     std::vector<std::vector<uint16_t>> table(
         hs.nbins, std::vector<uint16_t>(hs.maxbinsize, 0));
 
@@ -46,7 +46,7 @@ simple_hash(const hash_state &hs, const std::span<uint32_t> &elements,
 #else
 
 std::vector<std::vector<bool>>
-simple_hash(const hash_state &hs, const std::span<uint32_t> &elements) {
+simple_hash(const hash_state &hs, const std::span<psi_element_t> &elements) {
     std::vector<std::vector<bool>> table(hs.nbins,
                                          std::vector<bool>(hs.maxbinsize, 0));
 

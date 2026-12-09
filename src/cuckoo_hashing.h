@@ -25,10 +25,10 @@ struct cuckoo_hash_entry {
     additional_data data;
 };
 
-bool cuckoo_insert_element(const hash_state &hs, const uint32_t &element,
+bool cuckoo_insert_element(const hash_state &hs, const psi_element_t &element,
                            const additional_data &data,
                            std::vector<cuckoo_hash_entry> &table) {
-    uint32_t curr_element = element;
+    psi_element_t curr_element = element;
     additional_data curr_data = data;
     uint32_t nhashfun = 0;
     uint32_t address, value;
@@ -59,7 +59,7 @@ bool cuckoo_insert_element(const hash_state &hs, const uint32_t &element,
 }
 
 std::vector<cuckoo_hash_entry>
-cuckoo_hash(const hash_state &hs, const std::span<uint32_t> &elements,
+cuckoo_hash(const hash_state &hs, const std::span<psi_element_t> &elements,
             const std::span<additional_data> &datas = {}) {
     uint32_t address, value;
     std::vector<cuckoo_hash_entry> table(

@@ -1,0 +1,11 @@
+# Keep the build context to the source artifact only.
+.git
+build/
+build-*/
+results/
+*.log
+*.out
+*.swp
+.DS_Store
+.idea/
+.vscode/

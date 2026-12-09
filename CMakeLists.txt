@@ -7,8 +7,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(PSI_ENABLE_NATIVE_OPTIMIZATIONS
        "Enable host-specific compiler optimizations" OFF)
-option(PSI_BUILD_REBUTTAL
-       "Build the November 2026 rebuttal source snapshot" OFF)
 
 # This artifact is deliberately self-contained. Disable package discovery for
 # vendored libraries and all download-capable SEAL options. A missing vendored
@@ -80,11 +78,17 @@ message(STATUS "Using vendored ABY and its vendored dependencies")
 add_subdirectory(extern/ABY)
 
 function(add_psi_target TARGET_NAME PSI_MODE_VALUE)
-    add_executable("${TARGET_NAME}" src/main.cpp)
+    # Optional third argument: the driver source (default src/dense_psi.cpp).
+    set(SOURCE_FILE src/dense_psi.cpp)
+    if(ARGC GREATER 2)
+        set(SOURCE_FILE "${ARGV2}")
+    endif()
+    add_executable("${TARGET_NAME}" "${SOURCE_FILE}")
     target_compile_definitions("${TARGET_NAME}" PRIVATE
                                PSI_MODE=${PSI_MODE_VALUE})
     target_include_directories("${TARGET_NAME}" PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/permute_share"
         "${CMAKE_CURRENT_SOURCE_DIR}/extern/SEAL/native/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/extern/ABY/src/abycore")
     target_link_libraries("${TARGET_NAME}" PRIVATE
@@ -92,7 +96,8 @@ function(add_psi_target TARGET_NAME PSI_MODE_VALUE)
         ENCRYPTO_utils::encrypto_utils
         seal
         OpenSSL::Crypto
-        OpenMP::OpenMP_CXX)
+        OpenMP::OpenMP_CXX
+        Threads::Threads)
 
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options("${TARGET_NAME}" PRIVATE -O3)
@@ -102,13 +107,16 @@ function(add_psi_target TARGET_NAME PSI_MODE_VALUE)
     endif()
 endfunction()
 
+find_package(Threads REQUIRED)
+
 add_psi_target(DensePSI 0)
 add_psi_target(DensePSI+ 1)
-add_psi_target(DensePSI_sparse 2)
+# SparsePSI with the PermuteShare output phase (oblivious switching network
+# and response flooding).
+add_psi_target(SparsePSI 2 src/sparse_psi.cpp)
 
 include(CTest)
 if(BUILD_TESTING)
-    find_package(Threads REQUIRED)
     add_executable(CryptoHashTests tests/crypto_hash_test.cpp)
     target_link_libraries(CryptoHashTests PRIVATE
         ENCRYPTO_utils::encrypto_utils OpenSSL::Crypto Threads::Threads)
@@ -132,8 +140,17 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(SparseProtocolTests PRIVATE OpenSSL::Crypto)
     add_test(NAME sparse_protocol_unit COMMAND SparseProtocolTests)
-endif()
 
-if(PSI_BUILD_REBUTTAL)
-    add_subdirectory(rebuttal)
+    # Checks for the PermuteShare components: Waksman network routing, public flooding bounds, HE noise
+    # bounds of the flooded responses, and the two-process OSN (the latter is
+    # driven by scripts/check_extensions.py --mode osn, not by ctest).
+    add_psi_target(PermuteShareWaksmanTests 2 tests/permute_share_waksman_test.cpp)
+    add_psi_target(PermuteShareFloodBoundsTests 2 tests/permute_share_flood_bounds_test.cpp)
+    add_psi_target(PermuteShareHEBoundTests 2 tests/permute_share_he_bound_test.cpp)
+    add_psi_target(PermuteShareOSNTests 2 tests/permute_share_osn_test.cpp)
+    add_test(NAME permute_share_waksman COMMAND PermuteShareWaksmanTests)
+    add_test(NAME permute_share_flood_bounds COMMAND PermuteShareFloodBoundsTests)
+    add_test(NAME permute_share_he_bound COMMAND PermuteShareHEBoundTests)
+    set_tests_properties(permute_share_waksman permute_share_flood_bounds
+                         permute_share_he_bound PROPERTIES TIMEOUT 180)
 endif()

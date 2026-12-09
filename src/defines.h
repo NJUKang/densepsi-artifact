@@ -12,3 +12,14 @@
 #ifndef PSI_OPTIMIZE_ONE_HOT
 #define PSI_OPTIMIZE_ONE_HOT 1
 #endif
+
+#include <cstdint>
+
+// DensePSI and DensePSI+ accept identifiers wider than 32
+// bits (up to 36-bit input domains), so their elements are 64-bit. SparsePSI
+// hashes 64-bit sources into a compressed 32-bit universe first.
+#if PSI_MODE_SPARSE
+using psi_element_t = uint32_t;
+#else
+using psi_element_t = uint64_t;
+#endif
