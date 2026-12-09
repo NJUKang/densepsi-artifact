@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "Scalable Unbalanced Private Set Intersection in Dense Regimes (artifact)"
 type: software
-repository-code: "https://github.com/NJUKang/psi-code-artifact"
+repository-code: "https://github.com/NJUKang/densepsi-artifact"
 keywords:
   - private set intersection
   - unbalanced PSI
