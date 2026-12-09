@@ -114,6 +114,8 @@ def paper_columns(mode, m):
             out["online_comm_MB"] = out["he_MB"] + out["mpc_MB"]
         if all(v is not None for v in base):
             out["offline_comm_MB"] = sum(base) / 1e6
+        if "online_comm_MB" in out and "offline_comm_MB" in out:
+            out["total_comm_MB"] = out["online_comm_MB"] + out["offline_comm_MB"]
     elif mode == "sparse":
         # SparsePSI with the PermuteShare output phase (PS_METRICS line).
         # offline = public seed, key transfer, permutation expansion, server
@@ -225,14 +227,15 @@ def main(argv):
         by_id.setdefault(row["id"], []).append(row)
     for exp_id, all_rows in by_id.items():
         rows = [r for r in all_rows if r["status"] == "ok"]
-        fields = experiments.get(exp_id, [exp_id] + [""] * 10)
-        fields += [""] * (11 - len(fields))
+        fields = experiments.get(exp_id, [exp_id] + [""] * 11)
+        fields += [""] * (12 - len(fields))
         entry = {
             "id": exp_id, "table": fields[1], "mode": fields[2],
             "network": fields[3], "log2_N": fields[4], "log2_NX": fields[5],
             "log2_NY": fields[6], "h": fields[7],
             "seal_compression": fields[8],
             "poly_degree": fields[9], "coeff_modulus": fields[10],
+            "k": fields[11] or "2",
             "repetitions": len(rows),
             "failed": sum(r["status"] == "failed" for r in all_rows),
             "incomplete": sum(r["status"] == "incomplete" for r in all_rows),
@@ -255,7 +258,7 @@ def main(argv):
 
     shown = ["offline_s", "online_s", "total_s", "table_s", "comm_MB", "osn_MB",
              "query_resp_MB", "he_MB", "mpc_MB",
-             "online_comm_MB", "lookup_ms", "mul_ms", "exposed_msb_ms",
+             "online_comm_MB", "total_comm_MB", "lookup_ms", "mul_ms", "exposed_msb_ms",
              "online_total_ms"]
     print(f"Mean over ok repetitions (full data: {out_dir / 'summary.csv'})")
     for entry in summary:

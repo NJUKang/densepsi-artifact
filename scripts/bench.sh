@@ -4,7 +4,7 @@
 #   scripts/bench.sh [options] SELECTOR...
 #
 # SELECTOR is a table name from the second column (table2, table3, table4,
-# table5, table6, fig4), an experiment id from the first column, or "all".
+# table5, table6, fig4, ny), an experiment id from the first column, or "all".
 # Each selected experiment runs REPETITIONS times (default 3, as in the paper).
 # Logs are written below RESULTS_DIR and summarized by scripts/summarize.py.
 #
@@ -34,8 +34,8 @@ BIT_EXTRACTION="${BIT_EXTRACTION:-mul-msb}"
 INTERSECTION="${INTERSECTION:-103}"
 
 # Fixed parameters from Section 7.1 of the paper. The polynomial degree D
-# (and b = D bins) and the coefficient-modulus chain come from the matrix.
-DENSE_NHASHFUNS=2        # k = 2
+# (and b = D bins), the coefficient-modulus chain, and the DensePSI(+) hash
+# function count k come from the matrix.
 SPARSE_NHASHFUNS=2       # k = 2
 SPARSE_EPSILON="${SPARSE_EPSILON:-0.2}"
 
@@ -101,13 +101,13 @@ selected() {
 }
 
 ROWS=()
-while IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain; do
+while IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain k; do
     [[ -z "${id}" || "${id}" == \#* ]] && continue
     selected "${id}" "${table}" || continue
     if [[ "${NETWORK}" != any && "${net}" != "${NETWORK}" ]]; then
         continue
     fi
-    ROWS+=("${id}"$'\t'"${table}"$'\t'"${mode}"$'\t'"${net}"$'\t'"${logn}"$'\t'"${lognx}"$'\t'"${logny}"$'\t'"${weight}"$'\t'"${compression:-none}"$'\t'"${degree:-default}"$'\t'"${chain:-default}")
+    ROWS+=("${id}"$'\t'"${table}"$'\t'"${mode}"$'\t'"${net}"$'\t'"${logn}"$'\t'"${lognx}"$'\t'"${logny}"$'\t'"${weight}"$'\t'"${compression:-none}"$'\t'"${degree:-default}"$'\t'"${chain:-default}"$'\t'"${k:-2}")
 done < "${EXPERIMENTS}"
 
 if (( ${#ROWS[@]} == 0 )); then
@@ -116,7 +116,7 @@ if (( ${#ROWS[@]} == 0 )); then
 fi
 
 if (( LIST_ONLY )); then
-    printf 'id\ttable\tmode\tnetwork\tlog2_N\tlog2_NX\tlog2_NY\th\tseal_compression\tpoly_degree\tcoeff_modulus\n'
+    printf 'id\ttable\tmode\tnetwork\tlog2_N\tlog2_NX\tlog2_NY\th\tseal_compression\tpoly_degree\tcoeff_modulus\tk\n'
     printf '%s\n' "${ROWS[@]}"
     exit 0
 fi
@@ -153,7 +153,7 @@ trap cleanup EXIT INT TERM
 # Builds the party-independent argument list for one experiment into ARGS.
 build_args() {
     local mode="$1" logn="$2" lognx="$3" logny="$4" weight="$5" compression="$6"
-    local degree="$7" chain="$8"
+    local degree="$7" chain="$8" k="$9"
     local nx=$((1 << lognx)) ny=$((1 << logny))
     if [[ "${degree}" == default ]]; then
         if [[ "${mode}" == sparse ]]; then degree=16384; else degree=8192; fi
@@ -179,13 +179,18 @@ build_args() {
                 exit 1
             fi
             # b = D bins; inbitlen = addrbitlen + outbitlen - log2(k)
-            local addrbitlen
+            local addrbitlen logk
             addrbitlen="$(awk -v d="${degree}" 'BEGIN { printf "%d", log(d) / log(2) + 0.5 }')"
-            local outbitlen=$((logn - addrbitlen + 1))
+            case "${k}" in
+                2) logk=1 ;;
+                4) logk=2 ;;
+                *) printf 'error: unsupported k %s\n' "${k}" >&2; exit 1 ;;
+            esac
+            local outbitlen=$((logn - addrbitlen + logk))
             BINARY="${bin_dir}/DensePSI"
             ARGS=(-j "${THREADS}" -i "${logn}" -a "${addrbitlen}"
                   -o "${outbitlen}" -s "${nx}" -c "${ny}" -n "${INTERSECTION}"
-                  -p "${degree}" -h "${DENSE_NHASHFUNS}" -w "${weight}"
+                  -p "${degree}" -h "${k}" -w "${weight}"
                   "${chain_args[@]}")
             if [[ "${mode}" == packed ]]; then
                 BINARY="${bin_dir}/DensePSI+"
@@ -272,9 +277,9 @@ run_one() {
 FAILED=0
 port="${BASE_PORT}"
 for row in "${ROWS[@]}"; do
-    IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain <<< "${row}"
+    IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain k <<< "${row}"
     build_args "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" \
-        "${compression}" "${degree}" "${chain}"
+        "${compression}" "${degree}" "${chain}" "${k}"
     if (( ! DRY_RUN )); then
         if [[ ! -x "${BINARY}" ]]; then
             printf 'error: binary not found: %s (see README: Reproducing the paper'"'"'s measurements)\n' "${BINARY}" >&2
@@ -283,8 +288,8 @@ for row in "${ROWS[@]}"; do
         mkdir -p "${RESULTS_DIR}/${id}"
         printf '%s\n' "${row}" > "${RESULTS_DIR}/${id}/experiment.tsv"
     fi
-    printf '[run] %s (%s, %s, N=2^%s, NX=2^%s, NY=2^%s, h=%s, SEAL compression %s)\n' \
-        "${id}" "${table}" "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" "${compression}"
+    printf '[run] %s (%s, %s, N=2^%s, NX=2^%s, NY=2^%s, h=%s, k=%s, SEAL compression %s)\n' \
+        "${id}" "${table}" "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" "${k}" "${compression}"
     for ((rep = 1; rep <= REPETITIONS; ++rep)); do
         # Ports advance identically on both hosts in a two-machine run.
         # DensePSI+ also uses port+1 for ABY.

@@ -1,7 +1,8 @@
 # Reproducing the paper's measurements
 
 [`experiments.tsv`](experiments.tsv) has one row for every DensePSI,
-SparsePSI, and DensePSI+ entry in Tables 2–6 and Figure 4 of the paper.
+SparsePSI, and DensePSI+ entry in Tables 2–6 and Figure 4 of the paper,
+plus two client-set-size points (`ny`).
 [`scripts/bench.sh`](../scripts/bench.sh) runs selected rows with the
 parameters of Section 7.1, three repetitions each, and checks every
 intersection.
@@ -14,6 +15,7 @@ intersection.
 | Table 5 | `table5` | DensePSI+ | `NX = 2^26..2^30`, LAN and WAN | 6–30 s |
 | Table 6 | `table6` | DensePSI+ | `N = 2^24, 2^32`, LAN and WAN | 0.3–8.4 s online |
 | Figure 4 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
+| — | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26`, LAN and WAN | 6–39 s ([see note](#client-set-size-rows)) |
 
 Times are the paper's offline + online times with 32 threads on two Intel Xeon
 Gold 6326 CPUs; DensePSI key generation and setup come on top. Rows with
@@ -98,7 +100,7 @@ configuration of Tables 2 and 4–6. For `h ≥ 5` the depth does not fit SEAL's
 | --- | --- |
 | DensePSI | `offline_s` = server setup; `online_s` = server online time; `comm_MB` = relinearization keys + query + response; `query_resp_MB` = query + response only (Figure 4) |
 | SparsePSI | `offline_s` = public seed, key transfer, permutation expansion, Cuckoo table, and oblivious switching network; `online_s` = queries, flooded lookups, and aggregation; `comm_MB` = all traffic of both phases; `table_s` = Cuckoo table alone; `osn_MB` = switching-network traffic |
-| DensePSI+ | `offline_s` = HE preparation + MPC connection and Base OT; `online_s` = client online time; `he_MB`, `mpc_MB` = both parties' HE and ABY traffic; `offline_comm_MB` = Base-OT payload; Table 6 columns are `lookup_ms`, `mul_ms`, `exposed_msb_ms`, `online_total_ms` |
+| DensePSI+ | `offline_s` = HE preparation + MPC connection and Base OT; `online_s` = client online time; `he_MB`, `mpc_MB` = both parties' HE and ABY traffic; `offline_comm_MB` = Base-OT payload; `total_comm_MB` = offline + online; Table 6 columns are `lookup_ms`, `mul_ms`, `exposed_msb_ms`, `online_total_ms` |
 
 Communication is in MB (10^6 bytes).
 
@@ -120,3 +122,21 @@ table is updated. On one 4-thread machine, one repetition each:
 PermuteShare adds a constant 40.26 MB of communication (34.66 MB of it for the
 switching network), 0.5–0.7 s of offline time, and 3–14% online time. The
 universe size still has no systematic effect (`N = 2^48` versus `2^64`).
+
+## Client set size rows
+
+The `ny` rows are not in the paper's tables. They reproduce two DensePSI+
+measurements made during the rebuttal at `N = 2^32` and `NX = 2^26`, with a
+small and a large client set (32 threads, 103 common items, no response
+flooding, three runs each):
+
+| `NY` | Parameters | WAN total (offline + online) | LAN total | Communication |
+| --- | --- | --- | --- | --- |
+| `2^8` | `D = b = 8192`, `k = 2`, chain `58,30,30,30,30,40` | 13.68 s (3.77 + 9.90) | 6.31 s | 24.73 MB |
+| `2^14` | `D = b = 32768`, `k = 4` (load 0.5), chain `60,50,50,45,45,50,50,60` | 38.96 s (5.02 + 33.94) | 22.13 s | 114.33 MB |
+
+The `k` column of `experiments.tsv` sets the number of Cuckoo hash functions
+per row, and `bench.sh` derives the address and position bit lengths from it
+(`15` and `19` bits for the `NY = 2^14` rows). `paper_results.tsv` holds these
+values, so `compare.py` checks them like the table rows; the communication
+column is `total_comm_MB` (offline + online).
