@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
 JOBS="${JOBS:-4}"
 PSI_NATIVE="${PSI_NATIVE:-0}"
+PSI_SEAL_COMPRESSION="${PSI_SEAL_COMPRESSION:-none}"
 
 for tool in cmake c++; do
     if ! command -v "${tool}" >/dev/null 2>&1; then
@@ -17,6 +18,14 @@ if [[ ! "${JOBS}" =~ ^[1-9][0-9]*$ ]]; then
     printf 'error: JOBS must be a positive integer\n' >&2
     exit 1
 fi
+
+case "${PSI_SEAL_COMPRESSION}" in
+    none|zstd|zlib) ;;
+    *)
+        printf 'error: PSI_SEAL_COMPRESSION must be none, zstd or zlib\n' >&2
+        exit 1
+        ;;
+esac
 
 case "${PSI_NATIVE}" in
     0|1) ;;
@@ -46,6 +55,7 @@ cmake -S "${ROOT_DIR}" -B "${BUILD_DIR}" \
     -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_TESTING=ON \
     -DPSI_ENABLE_NATIVE_OPTIMIZATIONS="${PSI_NATIVE}" \
+    -DPSI_SEAL_COMPRESSION="${PSI_SEAL_COMPRESSION}" \
     -DFETCHCONTENT_FULLY_DISCONNECTED=ON
 
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}" \

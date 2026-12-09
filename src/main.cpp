@@ -361,6 +361,7 @@ int main(int argc, char *argv[]) {
 
     double epsilon = 0.2;
     int max_queries = 3;
+    std::vector<int> coeff_modulus_bits;
 #if PSI_MODE_SPARSE
     uint32_t source_bitlen = 64;
     std::optional<sparse_public_seed> sparse_public_seed_override;
@@ -392,6 +393,7 @@ int main(int argc, char *argv[]) {
 #if PSI_MODE_2PARTY
         {"bit-extraction", required_argument, nullptr, 1000},
 #endif
+        {"coeff-modulus", required_argument, nullptr, 1004},
         {nullptr, 0, nullptr, 0}};
 
     int opt;
@@ -473,6 +475,37 @@ int main(int argc, char *argv[]) {
             }
 #endif
             break;
+        case 1004: {
+            coeff_modulus_bits.clear();
+            std::string_view list(optarg);
+            while (!list.empty()) {
+                const size_t comma = list.find(',');
+                const std::string field(list.substr(0, comma));
+                size_t parsed = 0;
+                int bits = 0;
+                try {
+                    bits = std::stoi(field, &parsed);
+                } catch (const std::exception &) {
+                    parsed = 0;
+                }
+                if (parsed != field.size() || bits <= 0 || bits > 60) {
+                    std::cerr << "--coeff-modulus must be a comma-separated "
+                                 "list of prime bit sizes in [1,60]"
+                              << std::endl;
+                    return 1;
+                }
+                coeff_modulus_bits.push_back(bits);
+                if (comma == std::string_view::npos)
+                    break;
+                list.remove_prefix(comma + 1);
+            }
+            if (coeff_modulus_bits.size() < 2) {
+                std::cerr << "--coeff-modulus needs at least two primes"
+                          << std::endl;
+                return 1;
+            }
+            break;
+        }
         case 1003:
 #if PSI_MODE_SPARSE
             sparse_public_seed_file = std::filesystem::path(optarg);
@@ -543,6 +576,9 @@ int main(int argc, char *argv[]) {
                 << "== FHE ==" << std::endl
                 << "  --poly-modulus-degree/-p  FHE poly modulus degree "
                    "(default 8192)"
+                << std::endl
+                << "  --coeff-modulus  Comma-separated coefficient-modulus "
+                   "bit sizes (default: chosen from the Hamming weight)"
                 << std::endl;
             return 1;
         }
@@ -571,6 +607,12 @@ int main(int argc, char *argv[]) {
     if (poly_modulus_degree != 16384) {
         std::cerr << "SparsePSI's validated 438-bit coefficient chain "
                      "requires --poly-modulus-degree=16384"
+                  << std::endl;
+        return 1;
+    }
+    if (!coeff_modulus_bits.empty()) {
+        std::cerr << "SparsePSI uses its validated coefficient chain; "
+                     "--coeff-modulus is not supported"
                   << std::endl;
         return 1;
     }
@@ -628,6 +670,7 @@ int main(int argc, char *argv[]) {
         .epsilon = epsilon,
         .hamming_weight = hamming_weight,
         .poly_modulus_degree = poly_modulus_degree,
+        .coeff_modulus_bits = coeff_modulus_bits,
     });
 
     print_psi_params(params);

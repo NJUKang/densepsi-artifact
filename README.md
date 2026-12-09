@@ -47,9 +47,12 @@ Required system environment:
 - a C++20 compiler (GCC 11 or newer is recommended)
 - OpenMP
 - OpenSSL development headers
+- zstd development headers (only for the compressed DensePSI benchmark build)
 - GMP/GMPXX development headers
 - Boost System and Boost Thread development headers (Boost 1.66 or newer)
-- Bash and GNU coreutils (for the two helper scripts)
+- Bash and GNU coreutils (for the helper scripts); Python 3 for
+  `scripts/summarize.py`; iproute2 `tc` with the `sch_netem` module for
+  optional network emulation
 
 For Ubuntu 22.04/24.04, the environment can be installed once with:
 
@@ -187,11 +190,125 @@ DensePSI+, `P+1` carries ABY traffic:
   --bit-extraction mul-msb -C -A SERVER_IP -P 9998
 ```
 
-Network shaping is deliberately treated as environment configuration rather
-than embedded in the artifact: configure the desired bandwidth/RTT outside the
-program, then run the same commands. This avoids requiring root privileges,
-pre-created network namespaces, or additional scripts for the basic artifact
-check.
+The basic artifact check above needs no root privileges or network shaping.
+To emulate the paper's LAN/WAN links, use `scripts/netem.sh` as described
+below.
+
+## Reproducing the paper's measurements
+
+`bench/experiments.tsv` lists every DensePSI, SparsePSI, and DensePSI+
+configuration reported in Section 7 (Tables 2–6) and the constant-weight
+sweep of Appendix C (Figure 4), one row per table entry, with its universe
+size `N`, set sizes `NX`/`NY`, constant weight `h`, and network profile.
+`scripts/bench.sh` runs the selected rows with the fixed parameters of
+Section 7.1 (DensePSI/DensePSI+: `D = b = 8192`, `k = 2`; SparsePSI:
+`D = b = 2^14`, `k = 2`, `h = 2`), 32 threads, and three repetitions, checks
+each intersection, and keeps all logs. `scripts/summarize.py` then writes
+`runs.csv` (every metric and the status of every repetition) and
+`summary.csv` (arithmetic means), and prints the paper-facing columns:
+offline/online time in seconds and communication in MB (10^6 bytes).
+
+Each repetition leaves a `rep<N>.<role>.status` file. A repetition enters
+the means only if every status file says `ok`, the intersection is correct,
+and all paper-facing metrics of its mode are present. `summary.csv` reports
+`repetitions` (ok repetitions averaged), `failed` (a binary exited non-zero,
+the intersection was wrong, the run never wrote a status, or, for a
+two-machine run, the server or client status is missing), and
+`incomplete` (for example a client-only directory without the server logs);
+the excluded repetitions are listed with their reason.
+
+The DensePSI rows (Tables 2 and 4, Figure 4) report communication with
+SEAL's zstd serialization compression; the DensePSI+ and SparsePSI rows were
+measured without compression. Build both variants once; each row names the
+one it uses in its last column:
+
+```sh
+sudo apt-get install --no-install-recommends libzstd-dev
+./scripts/build.sh                                      # build/, no compression
+PSI_SEAL_COMPRESSION=zstd BUILD_DIR="$PWD/build-zstd" ./scripts/build.sh
+```
+
+`PSI_SEAL_COMPRESSION` (`none`, `zstd`, or `zlib`) links SEAL against the
+system library; nothing is downloaded.
+
+```sh
+scripts/bench.sh --list all            # show the matrix
+scripts/bench.sh --dry-run table2      # print the exact commands
+scripts/bench.sh table3                # run Table 3 on loopback
+scripts/bench.sh t5-packed-lan-NX26-NY10
+```
+
+A selector is a table name (`table2` ... `table6`, `fig4`), a row id, or
+`all`. `--network lan|wan` restricts a run to the rows of one profile.
+Overrides: `THREADS` (default `32`), `REPETITIONS` (default `3`), `PORT`
+(default `20000`), `TIMEOUT_SECONDS` (default `7200`), `BIT_EXTRACTION`,
+`INTERSECTION` (default `103`), `SPARSE_EPSILON` (default `0.2`),
+`BUILD_DIR`, `ZSTD_BUILD_DIR` (default `build-zstd`), `RESULTS_DIR` (default `results/<timestamp>-<role>`), and
+`EXPERIMENTS` (an alternative matrix file in the same format).
+
+The largest rows (`NX = 2^30`) need a server with memory comparable to the
+192 GB evaluation machine. Each results directory records the host, commit,
+parameters, and active `tc` queueing disciplines in `environment.txt`.
+
+### LAN and WAN profiles
+
+`scripts/netem.sh` applies the paper's profiles with Linux `tc`/`netem`
+(root required): `lan` is 10 Gbps with 0.2 ms RTT, `wan` is 50 Mbps with
+80 ms RTT. On one host it shapes the loopback device:
+
+```sh
+sudo scripts/netem.sh apply wan        # dev defaults to lo
+scripts/bench.sh --network wan table5 table6
+sudo scripts/netem.sh clear
+```
+
+For two machines, apply the same profile to the outgoing interface on both
+hosts (`sudo scripts/netem.sh apply wan eth0`), then start the same selection
+on both, server first:
+
+```sh
+# Server host
+scripts/bench.sh --role server --network wan table5
+# Client host
+scripts/bench.sh --role client --peer SERVER_IP --network wan table5
+```
+
+Both roles walk the matrix in the same order and use the same ports
+(`PORT + 2i`, plus `PORT + 2i + 1` for DensePSI+'s ABY channel). The client
+binary retries its connection until the server listens. Offline time and
+response sizes are printed by the server, so copy the server's results
+directory to the client host and summarize both:
+
+```sh
+python3 scripts/summarize.py results/<client-dir> results/<server-dir>
+```
+
+### Metric mapping
+
+- DensePSI: offline = server `setup_time`; online = server `online_time`;
+  communication = relinearization keys + query ciphertexts + response.
+- SparsePSI: offline = server Cuckoo-table `setup_time`; online = server
+  `online_time`; communication = `total_wire` (public seed, three requests
+  and responses, framing).
+- DensePSI+: offline = server HE preparation + MPC connection and Base OT;
+  online = client `online_total_time`; HE communication = both parties' HE
+  traffic; MPC communication = both parties' ABY setup and online traffic;
+  offline communication = the Base-OT payload. Table 6's lookup, MUL,
+  exposed MSB, and total columns are `he_online_time` (server),
+  `mpc_mul_wall_time`, `exposed_mpc_time`, and `online_total_time` (client).
+
+Figure 4 rows (`h = 2..8`, `N = 2^28, 2^30, 2^32`, `NX = 2^20`,
+`NY = 2^10`) use the parameters of that sweep: `D = 8192` with coefficient
+modulus `58,36,36,48` (`h = 2`) or `58,36,36,36,48` (`h = 3, 4`), and
+`D = 16384` with `58,36,36,36,36,48` for `h >= 5`, because the depth needed
+for `h > 4` does not fit SEAL's 128-bit bound at `D = 8192`. The matrix
+passes these chains with `--coeff-modulus` and sets `b = D`. Figure 4 plots
+the query and response ciphertexts without the relinearization keys; this is
+the `query_resp_MB` column (`comm_MB` includes the keys, as in Tables 2
+and 4).
+
+External baselines in Table 2 (PEPSI) and Table 5 (APSI, Recurrent PSI,
+CI-CM PSI) are separate public projects and are not run by these scripts.
 
 ## Layout
 
@@ -199,6 +316,10 @@ check.
 - `extern/`: complete vendored cryptographic dependencies
 - `scripts/build.sh`: offline configuration and build entry point
 - `scripts/run.sh`: parameterized two-party local runner
+- `bench/experiments.tsv`: benchmark matrix for Tables 2–6 and Figure 4
+- `scripts/bench.sh`: benchmark runner (loopback or two machines)
+- `scripts/netem.sh`: LAN/WAN network emulation with `tc`/`netem`
+- `scripts/summarize.py`: per-run and mean result tables from benchmark logs
 - `DEPENDENCIES.lock`: upstream dependency revisions
 - `THIRD_PARTY_NOTICES.md`: dependency and license locations
 

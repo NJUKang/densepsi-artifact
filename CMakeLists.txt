@@ -22,8 +22,25 @@ set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "" FORCE)
 
 set(SEAL_BUILD_DEPS OFF CACHE BOOL "" FORCE)
 set(SEAL_USE_MSGSL OFF CACHE BOOL "" FORCE)
-set(SEAL_USE_ZLIB OFF CACHE BOOL "" FORCE)
-set(SEAL_USE_ZSTD OFF CACHE BOOL "" FORCE)
+# SEAL serialization compression. "none" keeps the build free of extra
+# system packages. "zstd" or "zlib" use the system library (libzstd-dev or
+# zlib1g-dev), never a download.
+set(PSI_SEAL_COMPRESSION "none" CACHE STRING
+    "SEAL serialization compression: none, zstd or zlib")
+set_property(CACHE PSI_SEAL_COMPRESSION PROPERTY STRINGS none zstd zlib)
+if(PSI_SEAL_COMPRESSION STREQUAL "zstd")
+    set(SEAL_USE_ZLIB OFF CACHE BOOL "" FORCE)
+    set(SEAL_USE_ZSTD ON CACHE BOOL "" FORCE)
+elseif(PSI_SEAL_COMPRESSION STREQUAL "zlib")
+    set(SEAL_USE_ZLIB ON CACHE BOOL "" FORCE)
+    set(SEAL_USE_ZSTD OFF CACHE BOOL "" FORCE)
+elseif(PSI_SEAL_COMPRESSION STREQUAL "none")
+    set(SEAL_USE_ZLIB OFF CACHE BOOL "" FORCE)
+    set(SEAL_USE_ZSTD OFF CACHE BOOL "" FORCE)
+else()
+    message(FATAL_ERROR "PSI_SEAL_COMPRESSION must be none, zstd or zlib")
+endif()
+message(STATUS "SEAL serialization compression: ${PSI_SEAL_COMPRESSION}")
 set(SEAL_USE_INTEL_HEXL OFF CACHE BOOL "" FORCE)
 set(SEAL_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SEAL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
