@@ -113,6 +113,4 @@ and the PermuteShare components on loopback.
 
 ## Scope
 
-This is a research prototype. It is not hardened for production use, and it
-has the limitations stated in the paper, including the scheme-dependent
-circuit-privacy requirement.
+This is a research prototype. It is not hardened for production use.

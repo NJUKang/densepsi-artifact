@@ -110,7 +110,15 @@ int main(int argc,char** argv)try{
         else{seed=generate_sparse_public_seed(srng);if(!seed_file.empty())write_sparse_public_seed_file(seed_file,serialize_sparse_public_seed(seed));}
         auto seed_wire=serialize_sparse_public_seed(seed);wire.send_blob(std::string_view((char*)seed_wire.data(),seed_wire.size()),"seed");
     }else{
-        auto seed_wire=wire.blob("seed");seed=deserialize_sparse_public_seed(std::vector<uint8_t>(seed_wire.begin(),seed_wire.end()));
+        auto seed_wire=wire.blob("seed");std::vector<uint8_t> seed_bytes(seed_wire.begin(),seed_wire.end());
+        seed=deserialize_sparse_public_seed(seed_bytes);
+        // With --sparse-public-seed-file the client checks the received seed
+        // against an existing file, or saves it for a later replay.
+        if(!seed_file.empty()){
+            if(std::filesystem::exists(seed_file))
+                ps::require(read_sparse_public_seed_file(seed_file)==seed_bytes,"received public seed differs from --sparse-public-seed-file");
+            else write_sparse_public_seed_file(seed_file,seed_bytes);
+        }
         auto begin=ps::Clock::now();seal::KeyGenerator kg(params.context);auto serial_pk=kg.create_public_key();
         std::stringstream pkbytes;serial_pk.save(pkbytes,seal::compr_mode_type::none);pk.load(params.context,pkbytes);
         client=std::make_unique<client_ctx>(client_ctx{.secret_key=kg.secret_key(),.public_key=pk,.relin_keys=kg.create_relin_keys()});

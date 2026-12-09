@@ -62,8 +62,12 @@ hash_state create_hash_state(size_t nhashfuns, size_t inbitlen,
 #endif
     uint32_t nhashbit = log2_if_power_of_two(nhashfuns);
 
-    // last bit of address is hash number
-    assert(inbitlen == addrbitlen + outbitlen - nhashbit);
+    // The low address bits name the hash function, so the identifier splits
+    // into addrbitlen - log2(k) bin bits and outbitlen in-bin bits.
+    if (inbitlen != addrbitlen + outbitlen - nhashbit)
+        throw std::invalid_argument(
+            "bit lengths must satisfy inbitlen = addrbitlen + outbitlen - "
+            "log2(nhashfuns), i.e. -o = -i - -a + log2(-h)");
 
 #if !PSI_MODE_SPARSE
     hs.htable = std::vector<std::vector<uint32_t>>(
@@ -87,7 +91,7 @@ hash_state create_hash_state(size_t nhashfuns, size_t inbitlen,
     // Wide-identifier support: DensePSI and DensePSI+
     // accept input domains of up to 36 bits.
     if (inbitlen == 0 || inbitlen > 36 || outbitlen >= 31)
-        throw std::invalid_argument("unsupported benchmark hash dimensions");
+        throw std::invalid_argument("unsupported input or in-bin bit length");
 #endif
     assert(outbitlen <= inbitlen);
     const uint64_t domain_mask = (uint64_t{1} << inbitlen) - 1U;

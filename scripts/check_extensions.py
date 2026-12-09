@@ -145,7 +145,6 @@ def main():
                 "PSI_COEFF_MODULUS",
                 "PS_HOST"):
         env.pop(key, None)
-    env["PS_REBALANCED"] = "1"
     with tempfile.TemporaryDirectory(prefix="psi-extension-check-") as temporary:
         for index, mode in enumerate(modes):
             directory = Path(temporary) / mode

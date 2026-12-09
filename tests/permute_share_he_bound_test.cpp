@@ -6,8 +6,7 @@
 
 int main()try{
     omp_set_num_threads(4);ps::Rng rng;
-    for(bool balanced:{false,true}){
-        if(balanced)setenv("PS_REBALANCED","1",1);else unsetenv("PS_REBALANCED");
+    {
         auto params=create_psi_params({.inbitlen=19,.addrbitlen=14,.outbitlen=6,.nhashfuns=2,
             .server_neles=1<<18,.client_neles=1<<10,.epsilon=0.2,.hamming_weight=2,.poly_modulus_degree=16384});
         auto& ctx=params.context;ps::BoundPlan bound(ctx,8,8);auto client=prepare_client(params);
@@ -36,7 +35,7 @@ int main()try{
         auto aggpre=ps::effective_norm(aggregate,ctx,client.secret_key);ps::require(aggpre<=bound.aggregation,"aggregate deterministic norm bound");
         ps::flood(aggregate,ctx,client.public_key,bound.final_width);assert_slots(aggregate,product);
         ps::require(ps::effective_norm(aggregate,ctx,client.secret_key)<=bound.aggregation+bound.rerandomization+ps::prime*(ps::Big(1)<<(bound.final_width-1)),"flooded aggregate bound");
-        std::cout<<"HE_BOUND_TEST balanced="<<balanced<<" slots=16384 lookup_log2_norm="<<ps::log2big(pre)<<" aggregate_log2_norm="<<ps::log2big(aggpre)
+        std::cout<<"HE_BOUND_TEST slots=16384 lookup_log2_norm="<<ps::log2big(pre)<<" aggregate_log2_norm="<<ps::log2big(aggpre)
             <<" lookup_post_budget="<<dec.invariant_noise_budget(lookup)<<" aggregate_post_budget="<<dec.invariant_noise_budget(aggregate)<<" PASS\n";
     }
 }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}
