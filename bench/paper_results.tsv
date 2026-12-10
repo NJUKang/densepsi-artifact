@@ -1,4 +1,5 @@
-# Values reported in the paper (Tables 2-6), one row per (experiment, metric).
+# Values reported in the paper (Tables 2-7, Section 7.5 and Appendix C), one row
+# per (experiment, metric).
 # Columns: id metric value
 # id matches the first column of bench/experiments.tsv; metric matches a
 # column of the summary.csv written by scripts/summarize.py. Times are in
@@ -6,8 +7,8 @@
 # Figure 4 is a plot without printed values and is not listed here.
 # Table 3 (t3-*) holds the submitted paper's values, measured without the
 # Oblivious-alignment output phase that SparsePSI now always runs; see bench/README.md.
-# The ny-* rows are not in the paper's tables: they are the means of three
-# runs from the rebuttal measurements (DensePSI+ at N = 2^32, NX = 2^26).
+# The ny-* rows are the DensePSI+ rows of Table 7 (N = 2^32, NX = 2^26 and
+# 2^28, NY = 2^8 and 2^14), means of three runs from the rebuttal.
 # Table 4's DensePSI+ communication columns (HE, MPC, Total) are identical
 # for all four rows in the paper.
 t2-dense-N24-NX16	online_s	0.56
@@ -140,15 +141,56 @@ t6-packed-wan-N32-NX28	lookup_ms	7743.49
 t6-packed-wan-N32-NX28	mul_ms	1473.21
 t6-packed-wan-N32-NX28	exposed_msb_ms	667.85
 t6-packed-wan-N32-NX28	online_total_ms	8411.84
-ny-packed-lan-NY8	total_s	6.31
+ny-packed-lan-NY8	total_s	7.07
 ny-packed-lan-NY8	total_comm_MB	24.73
 ny-packed-wan-NY8	offline_s	3.77
 ny-packed-wan-NY8	online_s	9.90
 ny-packed-wan-NY8	total_s	13.68
 ny-packed-wan-NY8	total_comm_MB	24.73
-ny-packed-lan-NY14	total_s	22.13
+ny-packed-lan-NY14	total_s	24.23
 ny-packed-lan-NY14	total_comm_MB	114.33
 ny-packed-wan-NY14	offline_s	5.02
 ny-packed-wan-NY14	online_s	33.94
 ny-packed-wan-NY14	total_s	38.96
 ny-packed-wan-NY14	total_comm_MB	114.33
+# t7-*: Table 7, SparsePSI totals (offline + online) on the shaped LAN and WAN.
+t7-sparse-lan-N64-NX26-NY10	total_s	91.68
+t7-sparse-lan-N64-NX26-NY10	comm_MB	147.89
+t7-sparse-lan-N64-NX28-NY10	total_s	368.76
+t7-sparse-lan-N64-NX28-NY10	comm_MB	186.44
+t7-sparse-wan-N64-NX26-NY10	total_s	119.68
+t7-sparse-wan-N64-NX26-NY10	comm_MB	147.89
+t7-sparse-wan-N64-NX28-NY10	total_s	405.29
+t7-sparse-wan-N64-NX28-NY10	comm_MB	186.44
+# abl-*: Appendix C selector ablation, one cold-start query (total_s).
+abl-dense-lan-N24-NX18-direct	total_s	1.69
+abl-dense-lan-N24-NX18-direct	comm_MB	44.20
+abl-dense-lan-N24-NX18-noreuse	total_s	0.60
+abl-dense-lan-N24-NX18-noreuse	comm_MB	7.48
+abl-dense-lan-N24-NX18-shared	total_s	0.58
+abl-dense-lan-N24-NX18-shared	comm_MB	7.48
+abl-dense-wan-N24-NX18-direct	total_s	9.74
+abl-dense-wan-N24-NX18-noreuse	total_s	2.64
+abl-dense-wan-N24-NX18-shared	total_s	2.55
+abl-dense-lan-N32-NX26-direct	total_s	57.86
+abl-dense-lan-N32-NX26-direct	comm_MB	673.72
+abl-dense-lan-N32-NX26-noreuse	total_s	43.14
+abl-dense-lan-N32-NX26-noreuse	comm_MB	12.07
+abl-dense-lan-N32-NX26-shared	total_s	43.95
+abl-dense-lan-N32-NX26-shared	comm_MB	12.07
+# isect-* and wide-*: Section 7.5 (rebuttal measurements).
+isect-packed-lan-NX26-I0	total_s	7.01
+isect-packed-lan-NX26-I512	total_s	6.94
+isect-packed-lan-NX26-I1024	total_s	6.99
+wide-packed-lan-N34-NX26	total_s	17.63
+wide-packed-lan-N34-NX26	total_comm_MB	26.04
+wide-packed-lan-N36-NX26	total_s	81.47
+wide-packed-lan-N36-NX26	total_comm_MB	47.81
+ny-packed-lan-NX28-NY8	total_s	10.66
+ny-packed-lan-NX28-NY8	total_comm_MB	24.73
+ny-packed-wan-NX28-NY8	total_s	17.26
+ny-packed-wan-NX28-NY8	total_comm_MB	24.73
+ny-packed-lan-NX28-NY14	total_s	26.85
+ny-packed-lan-NX28-NY14	total_comm_MB	114.33
+ny-packed-wan-NX28-NY14	total_s	42.07
+ny-packed-wan-NX28-NY14	total_comm_MB	114.33

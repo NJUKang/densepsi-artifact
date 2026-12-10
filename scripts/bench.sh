@@ -3,8 +3,10 @@
 #
 #   scripts/bench.sh [options] SELECTOR...
 #
-# SELECTOR is a table name from the second column (table2, table3, table4,
-# table5, table6, fig4, ny), an experiment id from the first column, or "all".
+# SELECTOR is a table name from the second column (table2 ... table7, fig4,
+# ny, ablation, intersection, wide, flood), an experiment id from the first
+# column, or "all". The last column of the matrix (env) can set INTERSECTION
+# for one row and the switches PSI_NO_SELECTOR_REUSE and PSI_CIRCUIT_PRIVACY.
 # Each selected experiment runs REPETITIONS times (default 3, as in the paper).
 # Logs are written below RESULTS_DIR and summarized by scripts/summarize.py.
 #
@@ -101,13 +103,13 @@ selected() {
 }
 
 ROWS=()
-while IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain k; do
+while IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain k env; do
     [[ -z "${id}" || "${id}" == \#* ]] && continue
     selected "${id}" "${table}" || continue
     if [[ "${NETWORK}" != any && "${net}" != "${NETWORK}" ]]; then
         continue
     fi
-    ROWS+=("${id}"$'\t'"${table}"$'\t'"${mode}"$'\t'"${net}"$'\t'"${logn}"$'\t'"${lognx}"$'\t'"${logny}"$'\t'"${weight}"$'\t'"${compression:-none}"$'\t'"${degree:-default}"$'\t'"${chain:-default}"$'\t'"${k:-2}")
+    ROWS+=("${id}"$'\t'"${table}"$'\t'"${mode}"$'\t'"${net}"$'\t'"${logn}"$'\t'"${lognx}"$'\t'"${logny}"$'\t'"${weight}"$'\t'"${compression:-none}"$'\t'"${degree:-default}"$'\t'"${chain:-default}"$'\t'"${k:-2}"$'\t'"${env:--}")
 done < "${EXPERIMENTS}"
 
 if (( ${#ROWS[@]} == 0 )); then
@@ -116,7 +118,7 @@ if (( ${#ROWS[@]} == 0 )); then
 fi
 
 if (( LIST_ONLY )); then
-    printf 'id\ttable\tmode\tnetwork\tlog2_N\tlog2_NX\tlog2_NY\th\tseal_compression\tpoly_degree\tcoeff_modulus\tk\n'
+    printf 'id\ttable\tmode\tnetwork\tlog2_N\tlog2_NX\tlog2_NY\th\tseal_compression\tpoly_degree\tcoeff_modulus\tk\tenv\n'
     printf '%s\n' "${ROWS[@]}"
     exit 0
 fi
@@ -150,6 +152,30 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# Parses the env column ("-" or KEY=VALUE pairs separated by ";") into
+# ROW_INTERSECTION and ROW_ENV, the variables passed to both parties.
+parse_env() {
+    local spec="$1" pair key value
+    ROW_INTERSECTION="${INTERSECTION}"
+    ROW_ENV=()
+    [[ "${spec}" == - || -z "${spec}" ]] && return 0
+    IFS=';' read -r -a pairs <<< "${spec}"
+    for pair in "${pairs[@]}"; do
+        key="${pair%%=*}"
+        value="${pair#*=}"
+        case "${key}" in
+            INTERSECTION)
+                if [[ ! "${value}" =~ ^[0-9]+$ ]]; then
+                    printf 'error: INTERSECTION must be a non-negative integer\n' >&2
+                    exit 1
+                fi
+                ROW_INTERSECTION="${value}" ;;
+            PSI_NO_SELECTOR_REUSE|PSI_CIRCUIT_PRIVACY) ROW_ENV+=("${key}=${value}") ;;
+            *) printf 'error: unsupported env entry %s\n' "${pair}" >&2; exit 1 ;;
+        esac
+    done
+}
+
 # Builds the party-independent argument list for one experiment into ARGS.
 build_args() {
     local mode="$1" logn="$2" lognx="$3" logny="$4" weight="$5" compression="$6"
@@ -174,8 +200,8 @@ build_args() {
     esac
     case "${mode}" in
         dense|packed)
-            if (( logn > 32 )); then
-                printf 'error: dense modes support log2_N <= 32\n' >&2
+            if (( logn > 36 )); then
+                printf 'error: dense modes support log2_N <= 36\n' >&2
                 exit 1
             fi
             # b = D bins; inbitlen = addrbitlen + outbitlen - log2(k)
@@ -189,7 +215,7 @@ build_args() {
             local outbitlen=$((logn - addrbitlen + logk))
             BINARY="${bin_dir}/DensePSI"
             ARGS=(-j "${THREADS}" -i "${logn}" -a "${addrbitlen}"
-                  -o "${outbitlen}" -s "${nx}" -c "${ny}" -n "${INTERSECTION}"
+                  -o "${outbitlen}" -s "${nx}" -c "${ny}" -n "${ROW_INTERSECTION}"
                   -p "${degree}" -h "${k}" -w "${weight}"
                   "${chain_args[@]}")
             if [[ "${mode}" == packed ]]; then
@@ -199,7 +225,7 @@ build_args() {
             ;;
         sparse)
             BINARY="${bin_dir}/SparsePSI"
-            ARGS=(-j "${THREADS}" -s "${nx}" -c "${ny}" -n "${INTERSECTION}"
+            ARGS=(-j "${THREADS}" -s "${nx}" -c "${ny}" -n "${ROW_INTERSECTION}"
                   -e "${SPARSE_EPSILON}" -p "${degree}"
                   -h "${SPARSE_NHASHFUNS}" -w "${weight}"
                   --source-bitlen "${logn}")
@@ -216,12 +242,12 @@ run_one() {
     local dir="${RESULTS_DIR}/${id}"
     local server_log="${dir}/rep${rep}-server.log"
     local client_log="${dir}/rep${rep}-client.log"
-    local -a server_cmd=(timeout "${TIMEOUT_SECONDS}" "${BINARY}" "${ARGS[@]}"
+    local -a server_cmd=(timeout "${TIMEOUT_SECONDS}" env "${ROW_ENV[@]}" "${BINARY}" "${ARGS[@]}"
                          -S -A "${BIND_ADDR}" -P "${port}")
-    local -a client_cmd=(timeout "${TIMEOUT_SECONDS}" "${BINARY}" "${ARGS[@]}"
+    local -a client_cmd=(timeout "${TIMEOUT_SECONDS}" env "${ROW_ENV[@]}" "${BINARY}" "${ARGS[@]}"
                          -C -A "${PEER:-127.0.0.1}" -P "${port}")
     if [[ "${ROLE}" == local ]]; then
-        server_cmd=(timeout "${TIMEOUT_SECONDS}" "${BINARY}" "${ARGS[@]}"
+        server_cmd=(timeout "${TIMEOUT_SECONDS}" env "${ROW_ENV[@]}" "${BINARY}" "${ARGS[@]}"
                     -S -A 127.0.0.1 -P "${port}")
     fi
 
@@ -264,7 +290,7 @@ run_one() {
         return 1
     fi
     if [[ "${ROLE}" != server ]] &&
-        ! grep -Fq "intersection_count = ${INTERSECTION}/${INTERSECTION}" "${client_log}"; then
+        ! grep -Fq "intersection_count = ${ROW_INTERSECTION}/${ROW_INTERSECTION}" "${client_log}"; then
         printf 'fail intersection\n' > "${status_file}"
         printf '[fail] %s rep %d: unexpected intersection; see %s\n' \
             "${id}" "${rep}" "${client_log}" >&2
@@ -277,7 +303,8 @@ run_one() {
 FAILED=0
 port="${BASE_PORT}"
 for row in "${ROWS[@]}"; do
-    IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain k <<< "${row}"
+    IFS=$'\t' read -r id table mode net logn lognx logny weight compression degree chain k env <<< "${row}"
+    parse_env "${env}"
     build_args "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" \
         "${compression}" "${degree}" "${chain}" "${k}"
     if (( ! DRY_RUN )); then
@@ -288,8 +315,8 @@ for row in "${ROWS[@]}"; do
         mkdir -p "${RESULTS_DIR}/${id}"
         printf '%s\n' "${row}" > "${RESULTS_DIR}/${id}/experiment.tsv"
     fi
-    printf '[run] %s (%s, %s, N=2^%s, NX=2^%s, NY=2^%s, h=%s, k=%s, SEAL compression %s)\n' \
-        "${id}" "${table}" "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" "${k}" "${compression}"
+    printf '[run] %s (%s, %s, N=2^%s, NX=2^%s, NY=2^%s, h=%s, k=%s, SEAL compression %s, env %s)\n' \
+        "${id}" "${table}" "${mode}" "${logn}" "${lognx}" "${logny}" "${weight}" "${k}" "${compression}" "${env}"
     for ((rep = 1; rep <= REPETITIONS; ++rep)); do
         # Ports advance identically on both hosts in a two-machine run.
         # DensePSI+ also uses port+1 for ABY.
