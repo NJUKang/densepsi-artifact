@@ -1,5 +1,9 @@
 # Benchmark matrix for the paper's evaluation (Section 7 and Appendix C).
 # Columns: id table mode network log2_N log2_NX log2_NY hamming_weight seal_compression poly_degree coeff_modulus k env
+# DensePSI+ rows at D = 8192 use h = 2 with the 218-bit chain 58,30,30,30,30,40:
+# with h = 4, the multiplication by the random mask plaintext leaves only
+# 0-13 bits of noise budget (one decryption failure in about 70 runs); h = 2
+# needs one level less and leaves about 43 bits.
 # env (optional, default -): KEY=VALUE pairs separated by ';'. INTERSECTION sets
 # the intersection size of one row; PSI_NO_SELECTOR_REUSE=1 and
 # PSI_CIRCUIT_PRIVACY=1 are passed to both parties (see README.md).
@@ -36,27 +40,27 @@ t3-sparse-N64-NX22-NY12	table3	sparse	lan	64	22	12	2	none	16384	default	2
 t3-sparse-N64-NX26-NY10	table3	sparse	lan	64	26	10	2	none	16384	default	2
 t3-sparse-N64-NX28-NY10	table3	sparse	lan	64	28	10	2	none	16384	default	2
 t4-dense-NX24-NY10	table4	dense	lan	32	24	10	4	zstd	8192	default	2
-t4-packed-NX24-NY10	table4	packed	lan	32	24	10	4	none	8192	default	2
+t4-packed-NX24-NY10	table4	packed	lan	32	24	10	2	none	8192	58,30,30,30,30,40	2
 t4-dense-NX24-NY12	table4	dense	lan	32	24	12	4	zstd	8192	default	2
-t4-packed-NX24-NY12	table4	packed	lan	32	24	12	4	none	8192	default	2
+t4-packed-NX24-NY12	table4	packed	lan	32	24	12	2	none	8192	58,30,30,30,30,40	2
 t4-dense-NX28-NY10	table4	dense	lan	32	28	10	4	zstd	8192	default	2
-t4-packed-NX28-NY10	table4	packed	lan	32	28	10	4	none	8192	default	2
+t4-packed-NX28-NY10	table4	packed	lan	32	28	10	2	none	8192	58,30,30,30,30,40	2
 t4-dense-NX28-NY12	table4	dense	lan	32	28	12	4	zstd	8192	default	2
-t4-packed-NX28-NY12	table4	packed	lan	32	28	12	4	none	8192	default	2
-t5-packed-lan-NX26-NY10	table5	packed	lan	32	26	10	4	none	8192	default	2
-t5-packed-lan-NX26-NY12	table5	packed	lan	32	26	12	4	none	8192	default	2
-t5-packed-lan-NX28-NY10	table5	packed	lan	32	28	10	4	none	8192	default	2
-t5-packed-lan-NX28-NY12	table5	packed	lan	32	28	12	4	none	8192	default	2
-t5-packed-lan-NX30-NY10	table5	packed	lan	32	30	10	4	none	8192	default	2
-t5-packed-wan-NX26-NY10	table5	packed	wan	32	26	10	4	none	8192	default	2
-t5-packed-wan-NX26-NY12	table5	packed	wan	32	26	12	4	none	8192	default	2
-t5-packed-wan-NX28-NY10	table5	packed	wan	32	28	10	4	none	8192	default	2
-t5-packed-wan-NX28-NY12	table5	packed	wan	32	28	12	4	none	8192	default	2
-t5-packed-wan-NX30-NY10	table5	packed	wan	32	30	10	4	none	8192	default	2
-t6-packed-lan-N24-NX20	table6	packed	lan	24	20	10	4	none	8192	default	2
-t6-packed-lan-N32-NX28	table6	packed	lan	32	28	10	4	none	8192	default	2
-t6-packed-wan-N24-NX20	table6	packed	wan	24	20	10	4	none	8192	default	2
-t6-packed-wan-N32-NX28	table6	packed	wan	32	28	10	4	none	8192	default	2
+t4-packed-NX28-NY12	table4	packed	lan	32	28	12	2	none	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX26-NY10	table5	packed	lan	32	26	10	2	none	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX26-NY12	table5	packed	lan	32	26	12	2	none	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX28-NY10	table5	packed	lan	32	28	10	2	none	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX28-NY12	table5	packed	lan	32	28	12	2	none	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX30-NY10	table5	packed	lan	32	30	10	2	none	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX26-NY10	table5	packed	wan	32	26	10	2	none	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX26-NY12	table5	packed	wan	32	26	12	2	none	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX28-NY10	table5	packed	wan	32	28	10	2	none	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX28-NY12	table5	packed	wan	32	28	12	2	none	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX30-NY10	table5	packed	wan	32	30	10	2	none	8192	58,30,30,30,30,40	2
+t6-packed-lan-N24-NX20	table6	packed	lan	24	20	10	2	none	8192	58,30,30,30,30,40	2
+t6-packed-lan-N32-NX28	table6	packed	lan	32	28	10	2	none	8192	58,30,30,30,30,40	2
+t6-packed-wan-N24-NX20	table6	packed	wan	24	20	10	2	none	8192	58,30,30,30,30,40	2
+t6-packed-wan-N32-NX28	table6	packed	wan	32	28	10	2	none	8192	58,30,30,30,30,40	2
 fig4-dense-N28-h2	fig4	dense	lan	28	20	10	2	zstd	8192	58,36,36,48	2
 fig4-dense-N28-h3	fig4	dense	lan	28	20	10	3	zstd	8192	58,30,30,30,30,40	2
 fig4-dense-N28-h4	fig4	dense	lan	28	20	10	4	zstd	8192	58,30,30,30,30,40	2
@@ -82,12 +86,12 @@ fig4-dense-N32-h8	fig4	dense	lan	32	20	10	8	zstd	16384	58,36,36,36,36,36,48	2
 # small and a large client set. NY = 2^8 uses the
 # Section 7.1 parameters; NY = 2^14 uses D = b = 32768 and k = 4 (load 0.5)
 # with the default degree-32768 chain.
-ny-packed-lan-NY8	ny	packed	lan	32	26	8	4	none	8192	default	2
-ny-packed-wan-NY8	ny	packed	wan	32	26	8	4	none	8192	default	2
+ny-packed-lan-NY8	ny	packed	lan	32	26	8	2	none	8192	58,30,30,30,30,40	2
+ny-packed-wan-NY8	ny	packed	wan	32	26	8	2	none	8192	58,30,30,30,30,40	2
 ny-packed-lan-NY14	ny	packed	lan	32	26	14	4	none	32768	60,50,50,45,45,50,50,60	4
 ny-packed-wan-NY14	ny	packed	wan	32	26	14	4	none	32768	60,50,50,45,45,50,50,60	4
-ny-packed-lan-NX28-NY8	ny	packed	lan	32	28	8	4	none	8192	default	2
-ny-packed-wan-NX28-NY8	ny	packed	wan	32	28	8	4	none	8192	default	2
+ny-packed-lan-NX28-NY8	ny	packed	lan	32	28	8	2	none	8192	58,30,30,30,30,40	2
+ny-packed-wan-NX28-NY8	ny	packed	wan	32	28	8	2	none	8192	58,30,30,30,30,40	2
 ny-packed-lan-NX28-NY14	ny	packed	lan	32	28	14	4	none	32768	60,50,50,45,45,50,50,60	4
 ny-packed-wan-NX28-NY14	ny	packed	wan	32	28	14	4	none	32768	60,50,50,45,45,50,50,60	4
 # table7: Table 7 (Appendix), SparsePSI at N = 2^64 on the shaped LAN and WAN.
@@ -108,12 +112,12 @@ abl-dense-lan-N32-NX26-direct	ablation	dense	lan	32	26	10	1	none	8192	58,30,30,3
 abl-dense-lan-N32-NX26-noreuse	ablation	dense	lan	32	26	10	4	none	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
 abl-dense-lan-N32-NX26-shared	ablation	dense	lan	32	26	10	4	none	8192	58,30,30,30,30,40	2	-
 # intersection: Section 7.5, DensePSI+ with intersections of 0, 512 and 1024 items.
-isect-packed-lan-NX26-I0	intersection	packed	lan	32	26	10	4	none	8192	default	2	INTERSECTION=0
-isect-packed-lan-NX26-I512	intersection	packed	lan	32	26	10	4	none	8192	default	2	INTERSECTION=512
-isect-packed-lan-NX26-I1024	intersection	packed	lan	32	26	10	4	none	8192	default	2	INTERSECTION=1024
-# wide: Section 7.5, DensePSI+ beyond 32 bits (h = 2 at 2^36; about 37 GB of
-# server memory), with the chain used in the paper.
-wide-packed-lan-N34-NX26	wide	packed	lan	34	26	10	4	none	8192	58,30,30,30,30,40	2	-
+isect-packed-lan-NX26-I0	intersection	packed	lan	32	26	10	2	none	8192	58,30,30,30,30,40	2	INTERSECTION=0
+isect-packed-lan-NX26-I512	intersection	packed	lan	32	26	10	2	none	8192	58,30,30,30,30,40	2	INTERSECTION=512
+isect-packed-lan-NX26-I1024	intersection	packed	lan	32	26	10	2	none	8192	58,30,30,30,30,40	2	INTERSECTION=1024
+# wide: Section 7.5, DensePSI+ beyond 32 bits (about 37 GB of server memory at
+# 2^36).
+wide-packed-lan-N34-NX26	wide	packed	lan	34	26	10	2	none	8192	58,30,30,30,30,40	2	-
 wide-packed-lan-N36-NX26	wide	packed	lan	36	26	10	2	none	8192	58,30,30,30,30,40	2	-
 # flood: Section 7.1, response flooding from the public bound for DensePSI and
 # DensePSI+. Flooding needs D = 16384; each cp row has a base row with the

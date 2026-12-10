@@ -9,6 +9,9 @@
 # Oblivious-alignment output phase that SparsePSI now always runs; see bench/README.md.
 # The ny-* rows are the DensePSI+ rows of Table 7 (N = 2^32, NX = 2^26 and
 # 2^28, NY = 2^8 and 2^14), means of three runs from the rebuttal.
+# DensePSI+ rows at D = 8192 (t4-packed, t5, t6, ny NY8, isect, wide) switched
+# from h = 4 to h = 2 for the camera-ready version; their values here are
+# still the h = 4 values until the paper is updated.
 # Table 4's DensePSI+ communication columns (HE, MPC, Total) are identical
 # for all four rows in the paper.
 t2-dense-N24-NX16	online_s	0.56

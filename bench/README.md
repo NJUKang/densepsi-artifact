@@ -19,7 +19,7 @@ intersection.
 | Table 7 | `table7` | SparsePSI | `NX = 2^26, 2^28` at `N = 2^64`, LAN and WAN | 92–405 s |
 | Appendix C | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–58 s |
 | Section 7.5 | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
-| Section 7.5 | `wide` | DensePSI+ | `N = 2^34` (`h = 4`), `2^36` (`h = 2`) | 18–81 s |
+| Section 7.5 | `wide` | DensePSI+ | `N = 2^34, 2^36` | 18–81 s |
 | Section 7.1 | `flood` | DensePSI, DensePSI+ | response flooding on and off at `D = 16384` | not reported yet |
 
 Times are the paper's offline + online times with 32 threads on two Intel Xeon
@@ -92,7 +92,12 @@ python3 scripts/summarize.py results/<client-dir> results/<server-dir>
 
 ## Parameters
 
-DensePSI and DensePSI+ use `D = b = 8192`, `k = 2`, `h = 4`; SparsePSI uses
+DensePSI uses `D = b = 8192`, `k = 2`, `h = 4`. DensePSI+ uses `D = b = 8192`,
+`k = 2`, `h = 2` with the 218-bit chain `58,30,30,30,30,40`: with `h = 4`, the
+multiplication by the server's random mask plaintext leaves only 0–13 bits of
+noise budget (one decryption failure in about 70 runs), while `h = 2` needs one
+level less and leaves about 43 bits. The `NY = 2^14` rows use `D = 32768`,
+`h = 4`, which leaves about 138 bits. SparsePSI uses
 `D = b = 2^14`, `k = 2`, `h = 2`. The coefficient-modulus chain is the
 binary's default for `(h, D)` unless the matrix names one.
 
@@ -159,9 +164,8 @@ column is `total_comm_MB` (offline + online).
   compression, so communication is larger than in Table 2. Compare `total_s`.
 - `intersection`: DensePSI+ at `N = 2^32, NX = 2^26`, LAN, with 0, 512 and
   1024 common items.
-- `wide`: DensePSI+ at `NX = 2^26`, LAN, beyond 32-bit identifiers. `h = 4`
-  exhausts the noise budget at `2^36`, so that row uses `h = 2` with the
-  `h = 4` chain.
+- `wide`: DensePSI+ at `NX = 2^26`, LAN, beyond 32-bit identifiers, with the
+  same `h = 2` setting as the other DensePSI+ rows.
 - `flood`: DensePSI+ (`NX = 2^26, 2^28`, LAN and WAN) and DensePSI
   (`NX = 2^28`, LAN) at `D = b = 16384`, each with a `base` row and a `cp` row
   that sets `PSI_CIRCUIT_PRIVACY=1`. The binary checks before any work that
