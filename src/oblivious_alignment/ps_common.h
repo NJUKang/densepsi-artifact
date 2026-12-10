@@ -1,5 +1,5 @@
 #pragma once
-// PermuteShare (SparsePSI output phase): shared field arithmetic modulo the 57-bit prime and a CSPRNG.
+// Oblivious alignment (SparsePSI output phase): shared field arithmetic modulo the 57-bit prime and a CSPRNG.
 #include <algorithm>
 #include <chrono>
 #include <cstdint>

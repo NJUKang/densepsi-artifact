@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Loopback checks for optional features and the PermuteShare output phase.
+"""Loopback checks for optional features and the oblivious-alignment output phase.
 
 Starts separate server/client processes on loopback and checks: DensePSI and DensePSI+ with exact per-lane membership, the selector
 ablations (hamming weight 1 and PSI_NO_SELECTOR_REUSE=1), DensePSI with
 public-bound response flooding (PSI_CIRCUIT_PRIVACY=1), SparsePSI with the
-PermuteShare output phase (matches and cross-party byte accounting), and the
+Oblivious-alignment output phase (matches and cross-party byte accounting), and the
 OSN output shares against the client's permutation.
 """
 
@@ -110,7 +110,7 @@ def check(mode, build, port, directory, env, timeout):
                     f"{phase}: client-to-server byte accounting mismatch")
     else:
         n = 1024
-        binary = str(build / "PermuteShareOSNTests")
+        binary = str(build / "ObliviousAlignmentOSNTests")
         server_file, client_file = directory / "server.bin", directory / "client.bin"
         run_pair([binary, "server", str(n), str(port), str(server_file)],
                  [binary, "client", str(n), str(port), str(client_file)],

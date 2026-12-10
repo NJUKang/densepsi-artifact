@@ -1,5 +1,8 @@
 # Benchmark matrix for the paper's evaluation (Section 7 and Appendix C).
-# Columns: id table mode network log2_N log2_NX log2_NY hamming_weight seal_compression poly_degree coeff_modulus k
+# Columns: id table mode network log2_N log2_NX log2_NY hamming_weight seal_compression poly_degree coeff_modulus k env
+# env (optional, default -): KEY=VALUE pairs separated by ';'. INTERSECTION sets
+# the intersection size of one row; PSI_NO_SELECTOR_REUSE=1 and
+# PSI_CIRCUIT_PRIVACY=1 are passed to both parties (see README.md).
 # mode: dense=DensePSI, packed=DensePSI+, sparse=SparsePSI.
 # network: the profile the paper reports for this row (lan or wan); see scripts/netem.sh.
 # Fixed parameters (Section 7.1) are set in scripts/bench.sh.
@@ -75,11 +78,53 @@ fig4-dense-N32-h5	fig4	dense	lan	32	20	10	5	zstd	16384	58,36,36,36,36,36,48	2
 fig4-dense-N32-h6	fig4	dense	lan	32	20	10	6	zstd	16384	58,36,36,36,36,36,48	2
 fig4-dense-N32-h7	fig4	dense	lan	32	20	10	7	zstd	16384	58,36,36,36,36,36,48	2
 fig4-dense-N32-h8	fig4	dense	lan	32	20	10	8	zstd	16384	58,36,36,36,36,36,48	2
-# ny rows: DensePSI+ at N = 2^32, NX = 2^26 with a small and a large client
-# set, measured during the review (not in Tables 2-6). NY = 2^8 uses the
+# ny rows: the DensePSI+ rows of Table 7, N = 2^32, NX = 2^26 and 2^28, with a
+# small and a large client set. NY = 2^8 uses the
 # Section 7.1 parameters; NY = 2^14 uses D = b = 32768 and k = 4 (load 0.5)
 # with the default degree-32768 chain.
 ny-packed-lan-NY8	ny	packed	lan	32	26	8	4	none	8192	default	2
 ny-packed-wan-NY8	ny	packed	wan	32	26	8	4	none	8192	default	2
 ny-packed-lan-NY14	ny	packed	lan	32	26	14	4	none	32768	60,50,50,45,45,50,50,60	4
 ny-packed-wan-NY14	ny	packed	wan	32	26	14	4	none	32768	60,50,50,45,45,50,50,60	4
+ny-packed-lan-NX28-NY8	ny	packed	lan	32	28	8	4	none	8192	default	2
+ny-packed-wan-NX28-NY8	ny	packed	wan	32	28	8	4	none	8192	default	2
+ny-packed-lan-NX28-NY14	ny	packed	lan	32	28	14	4	none	32768	60,50,50,45,45,50,50,60	4
+ny-packed-wan-NX28-NY14	ny	packed	wan	32	28	14	4	none	32768	60,50,50,45,45,50,50,60	4
+# table7: Table 7 (Appendix), SparsePSI at N = 2^64 on the shaped LAN and WAN.
+t7-sparse-lan-N64-NX26-NY10	table7	sparse	lan	64	26	10	2	none	16384	default	2	-
+t7-sparse-lan-N64-NX28-NY10	table7	sparse	lan	64	28	10	2	none	16384	default	2	-
+t7-sparse-wan-N64-NX26-NY10	table7	sparse	wan	64	26	10	2	none	16384	default	2	-
+t7-sparse-wan-N64-NX28-NY10	table7	sparse	wan	64	28	10	2	none	16384	default	2	-
+# ablation: Appendix C selector ablation, DensePSI with direct one-hot selectors
+# (h = 1), constant-weight selectors without product reuse, and the default
+# shared products; all use the h = 4 chain and no SEAL compression.
+abl-dense-lan-N24-NX18-direct	ablation	dense	lan	24	18	10	1	none	8192	58,30,30,30,30,40	2	-
+abl-dense-lan-N24-NX18-noreuse	ablation	dense	lan	24	18	10	4	none	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
+abl-dense-lan-N24-NX18-shared	ablation	dense	lan	24	18	10	4	none	8192	58,30,30,30,30,40	2	-
+abl-dense-wan-N24-NX18-direct	ablation	dense	wan	24	18	10	1	none	8192	58,30,30,30,30,40	2	-
+abl-dense-wan-N24-NX18-noreuse	ablation	dense	wan	24	18	10	4	none	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
+abl-dense-wan-N24-NX18-shared	ablation	dense	wan	24	18	10	4	none	8192	58,30,30,30,30,40	2	-
+abl-dense-lan-N32-NX26-direct	ablation	dense	lan	32	26	10	1	none	8192	58,30,30,30,30,40	2	-
+abl-dense-lan-N32-NX26-noreuse	ablation	dense	lan	32	26	10	4	none	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
+abl-dense-lan-N32-NX26-shared	ablation	dense	lan	32	26	10	4	none	8192	58,30,30,30,30,40	2	-
+# intersection: Section 7.5, DensePSI+ with intersections of 0, 512 and 1024 items.
+isect-packed-lan-NX26-I0	intersection	packed	lan	32	26	10	4	none	8192	default	2	INTERSECTION=0
+isect-packed-lan-NX26-I512	intersection	packed	lan	32	26	10	4	none	8192	default	2	INTERSECTION=512
+isect-packed-lan-NX26-I1024	intersection	packed	lan	32	26	10	4	none	8192	default	2	INTERSECTION=1024
+# wide: Section 7.5, DensePSI+ beyond 32 bits (h = 2 at 2^36; about 37 GB of
+# server memory), with the chain used in the paper.
+wide-packed-lan-N34-NX26	wide	packed	lan	34	26	10	4	none	8192	58,30,30,30,30,40	2	-
+wide-packed-lan-N36-NX26	wide	packed	lan	36	26	10	2	none	8192	58,30,30,30,30,40	2	-
+# flood: Section 7.1, response flooding from the public bound for DensePSI and
+# DensePSI+. Flooding needs D = 16384; each cp row has a base row with the
+# same ring, so the difference is the cost of flooding.
+flood-packed-lan-NX26-base	flood	packed	lan	32	26	10	4	none	16384	default	2	-
+flood-packed-lan-NX26-cp	flood	packed	lan	32	26	10	4	none	16384	default	2	PSI_CIRCUIT_PRIVACY=1
+flood-packed-lan-NX28-base	flood	packed	lan	32	28	10	4	none	16384	default	2	-
+flood-packed-lan-NX28-cp	flood	packed	lan	32	28	10	4	none	16384	default	2	PSI_CIRCUIT_PRIVACY=1
+flood-packed-wan-NX26-base	flood	packed	wan	32	26	10	4	none	16384	default	2	-
+flood-packed-wan-NX26-cp	flood	packed	wan	32	26	10	4	none	16384	default	2	PSI_CIRCUIT_PRIVACY=1
+flood-packed-wan-NX28-base	flood	packed	wan	32	28	10	4	none	16384	default	2	-
+flood-packed-wan-NX28-cp	flood	packed	wan	32	28	10	4	none	16384	default	2	PSI_CIRCUIT_PRIVACY=1
+flood-dense-lan-NX28-base	flood	dense	lan	32	28	10	4	none	16384	default	2	-
+flood-dense-lan-NX28-cp	flood	dense	lan	32	28	10	4	none	16384	default	2	PSI_CIRCUIT_PRIVACY=1

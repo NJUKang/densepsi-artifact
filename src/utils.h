@@ -91,7 +91,7 @@ std::vector<int> choose_ciphertext_modulus(uint32_t hamming_weight,
         }
     } else {
 #if PSI_MODE_SPARSE
-        // SparsePSI with the PermuteShare output phase. 438 bits is SEAL's
+        // SparsePSI with the oblivious-alignment output phase. 438 bits is SEAL's
         // 128-bit-security limit at degree 16384; the split leaves more noise
         // budget for the flooded lookup than an even 53-bit chain.
         if (poly_modulus_degree == 16384)

@@ -10,9 +10,9 @@
 #include "defines.h"
 #include "utils.h"
 // Noise-audit hooks (enabled only by AUDIT_DIR) and the
-// scaled seeded fingerprint encryption used by SparsePSI + PermuteShare.
+// scaled seeded fingerprint encryption used by SparsePSI with oblivious alignment.
 #include "audit_noise.h"
-#include "permute_share/flood.h"
+#include "oblivious_alignment/flood.h"
 
 #if PSI_MODE_2PARTY
 #include "mul_msb.h"
@@ -62,7 +62,7 @@ client_make_request(client_ctx &client, const psi_params &params,
                           {}
 #endif
                     , bool include_relin_keys = true
-                    // PermuteShare: correction factor for
+                    // Oblivious alignment: correction factor for
                     // the scaled seeded fingerprint ciphertext (1 = unchanged).
                     , uint64_t fingerprint_correction = 1
                     ) {
@@ -182,7 +182,7 @@ client_make_request(client_ctx &client, const psi_params &params,
 #if PSI_MODE_SPARSE
     seal::Plaintext fp;
     encoder.encode(fingerprint_table, fp);
-    // PermuteShare aligns the fingerprint ciphertext's
+    // The alignment step aligns the fingerprint ciphertext's
     // correction factor with the lookup output before flooding.
     if (fingerprint_correction == 1)
         cts_size += encryptor.encrypt_symmetric(fp).save(stream);

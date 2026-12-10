@@ -50,8 +50,9 @@ def parse_log(path):
         if line.strip() == "Analysis":
             in_analysis = True
             continue
-        if line.startswith(("E2E_METRICS", "PS_METRICS")):
-            tag = "e2e" if line.startswith("E2E") else "ps"
+        if line.startswith(("E2E_METRICS", "PS_METRICS", "SELECTOR_METRICS",
+                            "CP_FLOOD")):
+            tag = {"E": "e2e", "P": "ps", "S": "sel", "C": "cp"}[line[0]]
             for key, value in KV_PAIR.findall(line):
                 metrics[f"{role}.{tag}.{key}"] = float(value)
             continue
@@ -81,6 +82,8 @@ def paper_columns(mode, m):
         out["offline_s"] = ms("server.setup_time")
         out["online_s"] = ms("server.online_time")
         out["client_online_s"] = ms("client.online_time")
+        if out["offline_s"] is not None and out["online_s"] is not None:
+            out["total_s"] = out["offline_s"] + out["online_s"]
         parts = [get("client.req_relin_keys"), get("client.req_cts_size"),
                  get("server.response_size")]
         if all(p is not None for p in parts):
@@ -122,7 +125,7 @@ def paper_columns(mode, m):
         if "online_comm_MB" in out and "offline_comm_MB" in out:
             out["total_comm_MB"] = out["online_comm_MB"] + out["offline_comm_MB"]
     elif mode == "sparse":
-        # SparsePSI with the PermuteShare output phase (PS_METRICS line).
+        # SparsePSI with the oblivious-alignment output phase (PS_METRICS line).
         # offline = public seed, key transfer, permutation expansion, server
         # Cuckoo table, and the OSN; online = queries, flooded lookups, and
         # the aggregation. table_s is the Cuckoo-table construction alone,
@@ -130,6 +133,8 @@ def paper_columns(mode, m):
         out["offline_s"] = ms("server.ps.offline_ms")
         out["online_s"] = ms("server.ps.online_ms")
         out["client_online_s"] = ms("client.ps.online_ms")
+        if out["offline_s"] is not None and out["online_s"] is not None:
+            out["total_s"] = out["offline_s"] + out["online_s"]
         out["table_s"] = ms("server.ps.table_ms")
         out["flood_s"] = ms("server.ps.flood_ms")
         parts = [get(f"server.ps.{phase}_{direction}")
@@ -140,6 +145,10 @@ def paper_columns(mode, m):
         osn = [get("server.ps.osn_sent"), get("server.ps.osn_received")]
         if all(p is not None for p in osn):
             out["osn_MB"] = sum(osn) / 1e6
+    # Selector ablation (SELECTOR_METRICS) and response flooding (CP_FLOOD).
+    out["selector_recovery_ms"] = get("server.sel.recovery_ms")
+    out["selector_ctct"] = get("server.sel.ctct")
+    out["flood_ms"] = get("server.cp.ms")
     return {k: v for k, v in out.items() if v is not None}
 
 

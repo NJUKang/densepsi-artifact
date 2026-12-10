@@ -95,7 +95,7 @@ SparsePSI.
 | `-i BITS` | Identifier universe `N = 2^BITS` (default 32); `-o` must be `BITS + 1 - a` (for example `-a 13 -o 20` with `-i 32`). |
 
 `python3 scripts/check_extensions.py --build-dir build` checks these features
-and the PermuteShare components on loopback.
+and the oblivious-alignment components on loopback.
 
 ## Repository layout
 
@@ -104,7 +104,7 @@ and the PermuteShare components on loopback.
 | `src/dense_psi.cpp` | DensePSI and DensePSI+ driver |
 | `src/sparse_psi.cpp` | SparsePSI driver |
 | `src/` | Protocol implementations shared by both drivers (`psi_common.h`, `client.h`, `server.h`, ...) |
-| `src/permute_share/` | PermuteShare output phase: Waksman network, oblivious switching network, flooding bounds |
+| `src/oblivious_alignment/` | Oblivious-alignment output phase: Waksman network, oblivious switching network, flooding bounds |
 | `tests/` | Unit and regression tests run by `ctest` |
 | `scripts/` | Build, loopback run, benchmark, network emulation, and result scripts |
 | `docker/` | Dockerfile and its documentation |

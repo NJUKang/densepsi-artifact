@@ -1,8 +1,8 @@
 # Reproducing the paper's measurements
 
 [`experiments.tsv`](experiments.tsv) has one row for every DensePSI,
-SparsePSI, and DensePSI+ entry in Tables 2–6 and Figure 4 of the paper,
-plus two client-set-size points (`ny`).
+SparsePSI, and DensePSI+ entry in Tables 2–7 and Figure 4 of the paper, and
+for the measurements quoted in Sections 7.1 and 7.5 and Appendix C.
 [`scripts/bench.sh`](../scripts/bench.sh) runs selected rows with the
 parameters of Section 7.1, three repetitions each, and checks every
 intersection.
@@ -10,19 +10,26 @@ intersection.
 | Paper | `bench.sh` selector | Protocol | What varies | Paper time per run |
 | --- | --- | --- | --- | --- |
 | Table 2 | `table2` | DensePSI | `NX = 2^16..2^30` at `N = 2^24, 2^32` | 0.6–40 s online |
-| Table 3 | `table3` | SparsePSI | `NX = 2^18..2^28`, `N = 2^48, 2^64`, `NY = 2^10, 2^12` | 1.6–400 s ([see note](#table-3-and-permuteshare)) |
+| Table 3 | `table3` | SparsePSI | `NX = 2^18..2^28`, `N = 2^48, 2^64`, `NY = 2^10, 2^12` | 1.6–400 s ([see note](#table-3-and-oblivious-alignment)) |
 | Table 4 | `table4` | DensePSI, DensePSI+ | `NX = 2^24, 2^28`, `NY = 2^10, 2^12` | 3–40 s online |
 | Table 5 | `table5` | DensePSI+ | `NX = 2^26..2^30`, LAN and WAN | 6–30 s |
 | Table 6 | `table6` | DensePSI+ | `N = 2^24, 2^32`, LAN and WAN | 0.3–8.4 s online |
 | Figure 4 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
-| — | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26`, LAN and WAN | 6–39 s ([see note](#client-set-size-rows)) |
+| Table 7 | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26, 2^28`, LAN and WAN | 7–42 s ([see note](#client-set-size-rows)) |
+| Table 7 | `table7` | SparsePSI | `NX = 2^26, 2^28` at `N = 2^64`, LAN and WAN | 92–405 s |
+| Appendix C | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–58 s |
+| Section 7.5 | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
+| Section 7.5 | `wide` | DensePSI+ | `N = 2^34` (`h = 4`), `2^36` (`h = 2`) | 18–81 s |
+| Section 7.1 | `flood` | DensePSI, DensePSI+ | response flooding on and off at `D = 16384` | not reported yet |
 
 Times are the paper's offline + online times with 32 threads on two Intel Xeon
 Gold 6326 CPUs; DensePSI key generation and setup come on top. Rows with
-`NX = 2^30` need a machine with memory comparable to the paper's 192 GB.
-Table 1 is asymptotic and has no experiment. The baselines in Table 2 (PEPSI)
-and Table 5 (APSI, Recurrent PSI, CI-CM PSI) are separate public projects and
-are not run here.
+`NX = 2^30` and the `N = 2^36` row (about 37 GB on the server) need a machine
+with memory comparable to the paper's 192 GB.
+Table 1 is asymptotic and has no experiment. The baselines in Table 2 (PEPSI),
+Table 5 (APSI, Recurrent PSI, Ling et al.), and Table 7 (Phasing) are separate
+public projects and are not run here. The `β = 2` comparison in Appendix F
+needs a build with a different number of executions and is not in the matrix.
 
 ## Running
 
@@ -49,7 +56,9 @@ A selector is a table name, a row id, or `all`; `--network lan|wan` keeps
 only the rows of one profile. Environment overrides: `THREADS` (default 32),
 `REPETITIONS` (3), `PORT` (20000), `TIMEOUT_SECONDS` (7200), `INTERSECTION`
 (103), `BIT_EXTRACTION`, `BUILD_DIR`, `ZSTD_BUILD_DIR`, `RESULTS_DIR`, and
-`EXPERIMENTS`.
+`EXPERIMENTS`. The optional last column of `experiments.tsv` (`env`) sets
+`INTERSECTION` for one row, or passes `PSI_NO_SELECTOR_REUSE=1` or
+`PSI_CIRCUIT_PRIVACY=1` to both parties.
 
 Each run writes `results/<timestamp>-<role>/` with all logs, the host and
 parameters (`environment.txt`), every repetition (`runs.csv`), and the means
@@ -99,15 +108,15 @@ shorter `58,36,36,36,36,48` leaves 7–8 bits and occasionally fails).
 
 | Protocol | Columns of `summary.csv` |
 | --- | --- |
-| DensePSI | `offline_s` = server setup; `online_s` = server online time; `comm_MB` = relinearization keys + query + response; `query_resp_MB` = query + response only (Figure 4) |
-| SparsePSI | `offline_s` = public seed, key transfer, permutation expansion, Cuckoo table, and oblivious switching network; `online_s` = queries, flooded lookups, and aggregation; `comm_MB` = all traffic of both phases; `table_s` = Cuckoo table alone; `osn_MB` = switching-network traffic |
+| DensePSI | `offline_s` = server setup; `online_s` = server online time; `total_s` = both (the ablation's cold-start time); `comm_MB` = relinearization keys + query + response; `query_resp_MB` = query + response only (Figure 4); `selector_recovery_ms`, `selector_ctct` = selector recovery time and ciphertext multiplications; `flood_ms` = response flooding |
+| SparsePSI | `offline_s` = public seed, key transfer, permutation expansion, Cuckoo table, and oblivious switching network; `online_s` = queries, flooded lookups, and aggregation; `total_s` = both; `comm_MB` = all traffic of both phases; `table_s` = Cuckoo table alone; `osn_MB` = switching-network traffic |
 | DensePSI+ | `offline_s` = HE preparation + MPC connection and Base OT; `online_s` = client online time; `he_MB`, `mpc_MB` = both parties' HE and ABY traffic; `offline_comm_MB` = Base-OT payload; `total_comm_MB` = offline + online; Table 6 columns are `lookup_ms`, `mul_ms`, `exposed_msb_ms`, `online_total_ms`, all measured on the server so that they share one timeline |
 
 Communication is in MB (10^6 bytes).
 
-## Table 3 and PermuteShare
+## Table 3 and oblivious alignment
 
-`SparsePSI` always runs the PermuteShare output phase. The Table 3 values in
+`SparsePSI` always runs the oblivious-alignment output phase. The Table 3 values in
 `paper_results.tsv` come from the submitted paper, which measured SparsePSI
 without it, so `compare.py` shows higher SparsePSI costs until the paper's
 table is updated. On one 4-thread machine, one repetition each:
@@ -120,24 +129,42 @@ table is updated. On one 4-thread machine, one repetition each:
 | `t3-sparse-N64-NX22-NY10` | 4.55 → 5.27 | 7.19 → 7.64 | 63.58 → 103.84 |
 | `t3-sparse-N64-NX22-NY12` | 4.42 → 4.91 | 7.26 → 7.50 | 63.58 → 103.84 |
 
-PermuteShare adds a constant 40.26 MB of communication (34.66 MB of it for the
+Oblivious alignment adds a constant 40.26 MB of communication (34.66 MB of it for the
 switching network), 0.5–0.7 s of offline time, and 3–14% online time. The
 universe size still has no systematic effect (`N = 2^48` versus `2^64`).
 
 ## Client set size rows
 
-The `ny` rows are not in the paper's tables. They reproduce two DensePSI+
-measurements made during the rebuttal at `N = 2^32` and `NX = 2^26`, with a
-small and a large client set (32 threads, 103 common items, no response
-flooding, three runs each):
+The `ny` rows are the DensePSI+ rows of Table 7, measured during the rebuttal
+at `N = 2^32` with a small and a large client set (32 threads, 103 common
+items, no response flooding, three runs each). At `NX = 2^26`:
 
 | `NY` | Parameters | WAN total (offline + online) | LAN total | Communication |
 | --- | --- | --- | --- | --- |
-| `2^8` | `D = b = 8192`, `k = 2`, chain `58,30,30,30,30,40` | 13.68 s (3.77 + 9.90) | 6.31 s | 24.73 MB |
-| `2^14` | `D = b = 32768`, `k = 4` (load 0.5), chain `60,50,50,45,45,50,50,60` | 38.96 s (5.02 + 33.94) | 22.13 s | 114.33 MB |
+| `2^8` | `D = b = 8192`, `k = 2`, chain `58,30,30,30,30,40` | 13.68 s (3.77 + 9.90) | 7.07 s | 24.73 MB |
+| `2^14` | `D = b = 32768`, `k = 4` (load 0.5), chain `60,50,50,45,45,50,50,60` | 38.96 s (5.02 + 33.94) | 24.23 s | 114.33 MB |
 
 The `k` column of `experiments.tsv` sets the number of Cuckoo hash functions
 per row, and `bench.sh` derives the address and position bit lengths from it
 (`15` and `19` bits for the `NY = 2^14` rows). `paper_results.tsv` holds these
 values, so `compare.py` checks them like the table rows; the communication
 column is `total_comm_MB` (offline + online).
+
+## Rows for Sections 7.1 and 7.5 and Appendix C
+
+- `ablation`: DensePSI at `N = 2^24, NX = 2^18` (LAN and WAN) and
+  `N = 2^32, NX = 2^26` (LAN), `NY = 2^10`. The `direct` rows send one-hot
+  selectors (`h = 1`), the `noreuse` rows set `PSI_NO_SELECTOR_REUSE=1`, and
+  the `shared` rows are the default. All use the `h = 4` chain and no SEAL
+  compression, so communication is larger than in Table 2. Compare `total_s`.
+- `intersection`: DensePSI+ at `N = 2^32, NX = 2^26`, LAN, with 0, 512 and
+  1024 common items.
+- `wide`: DensePSI+ at `NX = 2^26`, LAN, beyond 32-bit identifiers. `h = 4`
+  exhausts the noise budget at `2^36`, so that row uses `h = 2` with the
+  `h = 4` chain.
+- `flood`: DensePSI+ (`NX = 2^26, 2^28`, LAN and WAN) and DensePSI
+  (`NX = 2^28`, LAN) at `D = b = 16384`, each with a `base` row and a `cp` row
+  that sets `PSI_CIRCUIT_PRIVACY=1`. The binary checks before any work that
+  the public flooding bound fits the modulus chain and stops otherwise. The
+  difference between the two rows is the cost of flooding; `flood_ms` is the
+  server's time for it.

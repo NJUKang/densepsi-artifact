@@ -68,7 +68,7 @@ def main(argv):
             shown += 1
     if any(entry["id"].startswith("t3-") for entry in summary):
         print("\nNote: the Table 3 values are from the submitted paper, measured "
-              "without the PermuteShare output phase; see bench/README.md.")
+              "without the oblivious-alignment output phase; see bench/README.md.")
     if shown == 0:
         print("No experiment in summary.csv has paper values "
               "(Figure 4 rows have none).")

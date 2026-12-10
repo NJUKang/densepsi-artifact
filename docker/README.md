@@ -49,7 +49,7 @@ docker run --rm -e THREADS=8 -e REPETITIONS=3 psi-artifact ./scripts/run.sh pack
 ```
 
 The unit tests (`ctest`) already ran during `docker build`. The loopback
-checks for the optional features and the PermuteShare components run
+checks for the optional features and the oblivious-alignment components run
 with:
 
 ```sh

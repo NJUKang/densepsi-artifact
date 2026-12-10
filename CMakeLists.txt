@@ -88,7 +88,7 @@ function(add_psi_target TARGET_NAME PSI_MODE_VALUE)
                                PSI_MODE=${PSI_MODE_VALUE})
     target_include_directories("${TARGET_NAME}" PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/permute_share"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/oblivious_alignment"
         "${CMAKE_CURRENT_SOURCE_DIR}/extern/SEAL/native/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/extern/ABY/src/abycore")
     target_link_libraries("${TARGET_NAME}" PRIVATE
@@ -111,7 +111,7 @@ find_package(Threads REQUIRED)
 
 add_psi_target(DensePSI 0)
 add_psi_target(DensePSI+ 1)
-# SparsePSI with the PermuteShare output phase (oblivious switching network
+# SparsePSI with the oblivious-alignment output phase (oblivious switching network
 # and response flooding).
 add_psi_target(SparsePSI 2 src/sparse_psi.cpp)
 
@@ -141,16 +141,16 @@ if(BUILD_TESTING)
     target_link_libraries(SparseProtocolTests PRIVATE OpenSSL::Crypto)
     add_test(NAME sparse_protocol_unit COMMAND SparseProtocolTests)
 
-    # Checks for the PermuteShare components: Waksman network routing, public flooding bounds, HE noise
+    # Checks for the oblivious-alignment components: Waksman network routing, public flooding bounds, HE noise
     # bounds of the flooded responses, and the two-process OSN (the latter is
     # driven by scripts/check_extensions.py --mode osn, not by ctest).
-    add_psi_target(PermuteShareWaksmanTests 2 tests/permute_share_waksman_test.cpp)
-    add_psi_target(PermuteShareFloodBoundsTests 2 tests/permute_share_flood_bounds_test.cpp)
-    add_psi_target(PermuteShareHEBoundTests 2 tests/permute_share_he_bound_test.cpp)
-    add_psi_target(PermuteShareOSNTests 2 tests/permute_share_osn_test.cpp)
-    add_test(NAME permute_share_waksman COMMAND PermuteShareWaksmanTests)
-    add_test(NAME permute_share_flood_bounds COMMAND PermuteShareFloodBoundsTests)
-    add_test(NAME permute_share_he_bound COMMAND PermuteShareHEBoundTests)
-    set_tests_properties(permute_share_waksman permute_share_flood_bounds
-                         permute_share_he_bound PROPERTIES TIMEOUT 180)
+    add_psi_target(ObliviousAlignmentWaksmanTests 2 tests/oblivious_alignment_waksman_test.cpp)
+    add_psi_target(ObliviousAlignmentFloodBoundsTests 2 tests/oblivious_alignment_flood_bounds_test.cpp)
+    add_psi_target(ObliviousAlignmentHEBoundTests 2 tests/oblivious_alignment_he_bound_test.cpp)
+    add_psi_target(ObliviousAlignmentOSNTests 2 tests/oblivious_alignment_osn_test.cpp)
+    add_test(NAME oblivious_alignment_waksman COMMAND ObliviousAlignmentWaksmanTests)
+    add_test(NAME oblivious_alignment_flood_bounds COMMAND ObliviousAlignmentFloodBoundsTests)
+    add_test(NAME oblivious_alignment_he_bound COMMAND ObliviousAlignmentHEBoundTests)
+    set_tests_properties(oblivious_alignment_waksman oblivious_alignment_flood_bounds
+                         oblivious_alignment_he_bound PROPERTIES TIMEOUT 180)
 endif()
