@@ -5,7 +5,7 @@
 # seconds (_s) or milliseconds (_ms); communication in MB (10^6 bytes).
 # Figure 4 is a plot without printed values and is not listed here.
 # Table 3 (t3-*) holds the submitted paper's values, measured without the
-# PermuteShare output phase that SparsePSI now always runs; see bench/README.md.
+# Oblivious-alignment output phase that SparsePSI now always runs; see bench/README.md.
 # The ny-* rows are not in the paper's tables: they are the means of three
 # runs from the rebuttal measurements (DensePSI+ at N = 2^32, NX = 2^26).
 # Table 4's DensePSI+ communication columns (HE, MPC, Total) are identical

@@ -10,7 +10,7 @@ intersection.
 | Paper | `bench.sh` selector | Protocol | What varies | Paper time per run |
 | --- | --- | --- | --- | --- |
 | Table 2 | `table2` | DensePSI | `NX = 2^16..2^30` at `N = 2^24, 2^32` | 0.6–40 s online |
-| Table 3 | `table3` | SparsePSI | `NX = 2^18..2^28`, `N = 2^48, 2^64`, `NY = 2^10, 2^12` | 1.6–400 s ([see note](#table-3-and-permuteshare)) |
+| Table 3 | `table3` | SparsePSI | `NX = 2^18..2^28`, `N = 2^48, 2^64`, `NY = 2^10, 2^12` | 1.6–400 s ([see note](#table-3-and-oblivious-alignment)) |
 | Table 4 | `table4` | DensePSI, DensePSI+ | `NX = 2^24, 2^28`, `NY = 2^10, 2^12` | 3–40 s online |
 | Table 5 | `table5` | DensePSI+ | `NX = 2^26..2^30`, LAN and WAN | 6–30 s |
 | Table 6 | `table6` | DensePSI+ | `N = 2^24, 2^32`, LAN and WAN | 0.3–8.4 s online |
@@ -105,9 +105,9 @@ shorter `58,36,36,36,36,48` leaves 7–8 bits and occasionally fails).
 
 Communication is in MB (10^6 bytes).
 
-## Table 3 and PermuteShare
+## Table 3 and oblivious alignment
 
-`SparsePSI` always runs the PermuteShare output phase. The Table 3 values in
+`SparsePSI` always runs the oblivious-alignment output phase. The Table 3 values in
 `paper_results.tsv` come from the submitted paper, which measured SparsePSI
 without it, so `compare.py` shows higher SparsePSI costs until the paper's
 table is updated. On one 4-thread machine, one repetition each:
@@ -120,7 +120,7 @@ table is updated. On one 4-thread machine, one repetition each:
 | `t3-sparse-N64-NX22-NY10` | 4.55 → 5.27 | 7.19 → 7.64 | 63.58 → 103.84 |
 | `t3-sparse-N64-NX22-NY12` | 4.42 → 4.91 | 7.26 → 7.50 | 63.58 → 103.84 |
 
-PermuteShare adds a constant 40.26 MB of communication (34.66 MB of it for the
+Oblivious alignment adds a constant 40.26 MB of communication (34.66 MB of it for the
 switching network), 0.5–0.7 s of offline time, and 3–14% online time. The
 universe size still has no systematic effect (`N = 2^48` versus `2^64`).
 

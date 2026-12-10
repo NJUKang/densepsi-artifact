@@ -75,5 +75,5 @@ inline void audit_lookup_stages(const seal::Ciphertext& final,const seal::SEALCo
     seal::Evaluator(ctx).add_plain_inplace(u,plain);
     auto dz=audit_decode(z,ctx,sk),du=audit_decode(u,ctx,sk);
     for(size_t i=0;i<d;++i)if(du[i]!=(dz[i]+s[i])%t)throw std::runtime_error("additive response mismatch");
-    audit_report("permute_share_first_response",u,ctx,sk,pk,true);
+    audit_report("alignment_first_response",u,ctx,sk,pk,true);
 }

@@ -79,12 +79,12 @@ seed from `PATH` if it exists and otherwise samples one and saves it there;
 the client checks the received seed against `PATH` if it exists and otherwise
 saves it. Fresh seeds are the default.
 
-**PermuteShare output phase.** The server masks each lookup result
+**Oblivious-alignment output phase.** The server masks each lookup result
 additively, the parties run a fresh oblivious switching network (a Waksman
 network with IKNP OT, on `PORT+1`), and the server aggregates the client's
 re-encrypted shares, so the client learns only which of its items are
 members. Every response is flooded with noise whose width comes from public
-worst-case bounds (`src/permute_share/flood.h`), and both parties check that
+worst-case bounds (`src/oblivious_alignment/flood.h`), and both parties check that
 these bounds fit the modulus chain before the protocol starts. The driver
 refuses to run when the debug variable `AUDIT_DIR` is set, so no share or
 ciphertext is exported during a protocol run.

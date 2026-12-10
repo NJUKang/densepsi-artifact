@@ -60,7 +60,7 @@ cmake -S "${ROOT_DIR}" -B "${BUILD_DIR}" \
 
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}" \
     --target DensePSI DensePSI+ SparsePSI SparseProtocolTests CryptoHashTests ChannelFinTests \
-             PermuteShareWaksmanTests \
-             PermuteShareFloodBoundsTests PermuteShareHEBoundTests PermuteShareOSNTests
+             ObliviousAlignmentWaksmanTests \
+             ObliviousAlignmentFloodBoundsTests ObliviousAlignmentHEBoundTests ObliviousAlignmentOSNTests
 
 printf '\nBuilt artifact binaries in %s\n' "${BUILD_DIR}"

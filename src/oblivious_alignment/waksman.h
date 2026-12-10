@@ -1,5 +1,5 @@
 #pragma once
-// PermuteShare: Waksman permutation network for arbitrary n, used by the oblivious switching network.
+// Oblivious alignment: Waksman permutation network for arbitrary n, used by the oblivious switching network.
 #include "ps_common.h"
 #include <array>
 #include <queue>

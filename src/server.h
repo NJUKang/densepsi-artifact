@@ -71,7 +71,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
                                     , const std::vector<uint16_t> &server_mask_share_a
 #endif
                                     , bool receive_relin_keys = true
-                                    // PermuteShare: when
+                                    // Oblivious alignment: when
                                     // set, the lookup difference is masked
                                     // additively with these values instead of
                                     // multiplied by fresh random masks.
@@ -354,7 +354,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
     seal::Plaintext random_pt;
     encoder.encode(random_vec, random_pt);
     evaluator.mod_switch_to_inplace(fp, result_ct.parms_id());
-    // PermuteShare requires matching correction factors
+    // Oblivious alignment requires matching correction factors
     // so that the additive mask below stays exact.
     if (additive_mask &&
         fp.correction_factor() != result_ct.correction_factor())
@@ -371,7 +371,7 @@ psi_response_ctx server_compute_psi(server_ctx &server,
         result_ct.save(snapshot, seal::compr_mode_type::none);
     }
     if (additive_mask) {
-        // PermuteShare: additive masking of the lookup
+        // Oblivious alignment: additive masking of the lookup
         // difference; the output phase recovers membership obliviously.
         if (additive_mask->size() != params.nbins)
             throw std::runtime_error("PS mask length");

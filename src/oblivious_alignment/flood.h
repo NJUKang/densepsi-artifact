@@ -1,5 +1,5 @@
 #pragma once
-// PermuteShare: public noise bounds for every SparsePSI response stage (BoundPlan), response flooding,
+// Oblivious alignment: public noise bounds for every SparsePSI response stage (BoundPlan), response flooding,
 // and the scaled seeded fingerprint encryption.
 #include "ps_common.h"
 #include <seal/seal.h>

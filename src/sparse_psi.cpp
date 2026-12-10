@@ -1,7 +1,7 @@
 // SparsePSI driver: Cuckoo-based compression (Section 5) with the
-// PermuteShare output phase.
+// oblivious-alignment output phase.
 //
-// The PermuteShare output phase uses a fresh oblivious switching network
+// The oblivious-alignment output phase uses a fresh oblivious switching network
 // (OSN) with IKNP OT, additive masking of the lookup, and response flooding
 // sized from public noise bounds. The two parties run as separate
 // processes; the SparsePSI lookup functions come from psi_common.h. No

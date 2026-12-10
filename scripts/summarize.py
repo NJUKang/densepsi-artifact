@@ -122,7 +122,7 @@ def paper_columns(mode, m):
         if "online_comm_MB" in out and "offline_comm_MB" in out:
             out["total_comm_MB"] = out["online_comm_MB"] + out["offline_comm_MB"]
     elif mode == "sparse":
-        # SparsePSI with the PermuteShare output phase (PS_METRICS line).
+        # SparsePSI with the oblivious-alignment output phase (PS_METRICS line).
         # offline = public seed, key transfer, permutation expansion, server
         # Cuckoo table, and the OSN; online = queries, flooded lookups, and
         # the aggregation. table_s is the Cuckoo-table construction alone,

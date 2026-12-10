@@ -2,7 +2,7 @@
 // Circuit privacy for DensePSI / DensePSI+ responses. With
 // PSI_CIRCUIT_PRIVACY=1 the server floods its response with noise whose width is derived from a public worst-case bound on the
 // response noise (cp::Plan), so the flooding never depends on secret data.
-#include "permute_share/flood.h"
+#include "oblivious_alignment/flood.h"
 #include <cstdlib>
 
 namespace cp {
