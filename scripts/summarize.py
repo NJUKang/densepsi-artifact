@@ -91,11 +91,14 @@ def paper_columns(mode, m):
             # Figure 4 counts query and response ciphertexts only.
             out["query_resp_MB"] = parts[1] + parts[2]
     elif mode == "packed":
+        # Offline = the slower party's preparation (HE keys, hashing, table)
+        # plus the slower party's Base OTs. The MPC setup wall time is not
+        # used: it also counts the server waiting for the client to connect.
         out["offline_s"] = None
-        prep = get("server.e2e.prepare_time")
-        setup = get("server.e2e.mpc_setup_time")
-        if prep is not None and setup is not None:
-            out["offline_s"] = (prep + setup) / 1000.0
+        prep = [get("server.e2e.prepare_time"), get("client.e2e.prepare_time")]
+        base_ot = [get("server.mpc_base_ot_time"), get("client.mpc_base_ot_time")]
+        if all(v is not None for v in prep + base_ot):
+            out["offline_s"] = (max(prep) + max(base_ot)) / 1000.0
         out["online_s"] = ms("client.e2e.online_total_time")
         if out["offline_s"] is not None and out["online_s"] is not None:
             out["total_s"] = out["offline_s"] + out["online_s"]
