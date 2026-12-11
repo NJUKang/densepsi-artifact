@@ -92,6 +92,11 @@ ny-packed-lan-NX28-NY8	ny	packed	lan	32	28	8	2	none	8192	58,30,30,30,30,40	2
 ny-packed-wan-NX28-NY8	ny	packed	wan	32	28	8	2	none	8192	58,30,30,30,30,40	2
 ny-packed-lan-NX28-NY14	ny	packed	lan	32	28	14	4	none	32768	60,50,50,45,45,50,50,60	4
 ny-packed-wan-NX28-NY14	ny	packed	wan	32	28	14	4	none	32768	60,50,50,45,45,50,50,60	4
+# table7: Section 7.5, SparsePSI at N = 2^64 on the shaped LAN and WAN.
+t7-sparse-lan-N64-NX26-NY10	table7	sparse	lan	64	26	10	2	none	16384	default	2	-
+t7-sparse-lan-N64-NX28-NY10	table7	sparse	lan	64	28	10	2	none	16384	default	2	-
+t7-sparse-wan-N64-NX26-NY10	table7	sparse	wan	64	26	10	2	none	16384	default	2	-
+t7-sparse-wan-N64-NX28-NY10	table7	sparse	wan	64	28	10	2	none	16384	default	2	-
 # ablation: Appendix F.1 selector ablation, DensePSI with direct one-hot selectors
 # (h = 1), constant-weight selectors without product reuse, and the default
 # shared products; all use the h = 4 chain and no SEAL compression.
