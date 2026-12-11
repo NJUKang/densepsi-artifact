@@ -122,6 +122,8 @@ t5-packed-lan-NX30-NY10	online_comm_MB	33.29
 t5-packed-lan-NX30-NY10	offline_s	21.81
 t5-packed-lan-NX30-NY10	online_s	4.71
 t5-packed-lan-NX30-NY10	total_s	26.52
+t6-packed-lan-N24-NX20	online_s	0.26
+t6-packed-lan-N24-NX20	online_comm_MB	22.14
 t6-packed-lan-N24-NX20	lookup_ms	249.86
 t6-packed-lan-N24-NX20	mul_ms	81.56
 t6-packed-lan-N24-NX20	exposed_msb_ms	8.49
