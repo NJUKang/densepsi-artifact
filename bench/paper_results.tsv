@@ -173,7 +173,8 @@ abl-dense-lan-N32-NX26-noreuse	total_s	46.04
 abl-dense-lan-N32-NX26-noreuse	comm_MB	12.07
 abl-dense-lan-N32-NX26-shared	total_s	44.51
 abl-dense-lan-N32-NX26-shared	comm_MB	12.07
-# isect-* and wide-*: Section 7.5 (rebuttal measurements).
+# isect-*: rebuttal measurements, no longer reported in the paper.
+# wide-*: Section 7.5 (rebuttal measurements).
 isect-packed-lan-NX26-I0	total_s	7.16
 isect-packed-lan-NX26-I512	total_s	7.17
 isect-packed-lan-NX26-I1024	total_s	7.05

@@ -104,7 +104,8 @@ abl-dense-wan-N24-NX18-shared	ablation	dense	wan	24	18	10	4	none	8192	58,30,30,3
 abl-dense-lan-N32-NX26-direct	ablation	dense	lan	32	26	10	1	none	8192	58,30,30,30,30,40	2	-
 abl-dense-lan-N32-NX26-noreuse	ablation	dense	lan	32	26	10	4	none	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
 abl-dense-lan-N32-NX26-shared	ablation	dense	lan	32	26	10	4	none	8192	58,30,30,30,30,40	2	-
-# intersection: Section 7.5, DensePSI+ with intersections of 0, 512 and 1024 items.
+# intersection: not reported in the paper (a check that cost does not depend
+# on the intersection size), DensePSI+ with intersections of 0, 512 and 1024 items.
 isect-packed-lan-NX26-I0	intersection	packed	lan	32	26	10	2	none	8192	58,30,30,30,30,40	2	INTERSECTION=0
 isect-packed-lan-NX26-I512	intersection	packed	lan	32	26	10	2	none	8192	58,30,30,30,30,40	2	INTERSECTION=512
 isect-packed-lan-NX26-I1024	intersection	packed	lan	32	26	10	2	none	8192	58,30,30,30,30,40	2	INTERSECTION=1024

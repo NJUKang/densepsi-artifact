@@ -17,7 +17,7 @@ intersection.
 | Figure 5 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
 | Table 7 | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26, 2^28`, LAN and WAN | 7–42 s ([see note](#client-set-size-rows)) |
 | Appendix F.1 | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–58 s |
-| Section 7.5 | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
+| not in the paper | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
 | Section 7.5 | `wide` | DensePSI+ | `N = 2^34, 2^36` | 18–81 s |
 | Section 7.1 | `flood` | DensePSI, DensePSI+ | response flooding on and off at `D = 16384` | not reported yet |
 
@@ -162,7 +162,8 @@ column is `total_comm_MB` (offline + online).
   the `shared` rows are the default. All use the `h = 4` chain and no SEAL
   compression, so communication is larger than in Table 2. Compare `total_s`.
 - `intersection`: DensePSI+ at `N = 2^32, NX = 2^26`, LAN, with 0, 512 and
-  1024 common items.
+  1024 common items. The paper no longer reports these rows; they check that
+  the cost does not depend on the intersection size.
 - `wide`: DensePSI+ at `NX = 2^26`, LAN, beyond 32-bit identifiers, with the
   same `h = 2` setting as the other DensePSI+ rows.
 - `flood`: DensePSI+ (`NX = 2^26, 2^28`, LAN and WAN) and DensePSI
