@@ -16,7 +16,7 @@ intersection.
 | Table 6 | `table6` | DensePSI+ | `N = 2^24, 2^32`, LAN and WAN | 0.3–8.4 s online |
 | Figure 4 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
 | Table 7 | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26, 2^28`, LAN and WAN | 7–42 s ([see note](#client-set-size-rows)) |
-| Table 7 | `table7` | SparsePSI | `NX = 2^26, 2^28` at `N = 2^64`, LAN and WAN | 92–405 s |
+| Table 5 | `table7` | SparsePSI | `NX = 2^26, 2^28` at `N = 2^64`, LAN and WAN | 92–405 s |
 | Appendix C | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–58 s |
 | Section 7.5 | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
 | Section 7.5 | `wide` | DensePSI+ | `N = 2^34, 2^36` | 18–81 s |
@@ -114,7 +114,7 @@ shorter `58,36,36,36,36,48` leaves 7–8 bits and occasionally fails).
 | Protocol | Columns of `summary.csv` |
 | --- | --- |
 | DensePSI | `offline_s` = server setup; `online_s` = server online time; `total_s` = both (the ablation's cold-start time); `comm_MB` = relinearization keys + query + response; `query_resp_MB` = query + response only (Figure 4); `selector_recovery_ms`, `selector_ctct` = selector recovery time and ciphertext multiplications; `flood_ms` = response flooding |
-| SparsePSI | `offline_s` = public seed, key transfer, permutation expansion, Cuckoo table, and oblivious switching network; `online_s` = queries, flooded lookups, and aggregation; `total_s` = both; `comm_MB` = all traffic of both phases; `table_s` = Cuckoo table alone; `osn_MB` = switching-network traffic |
+| SparsePSI | `offline_s` = public seed, key transfer, permutation expansion, Cuckoo table, and oblivious switching network; `online_s` = queries, flooded lookups, and aggregation; `total_s` = both; `online_noflood_s`, `total_noflood_s` = the same without the response-flooding step (`flood_s`), as reported in the paper; `comm_MB` = all traffic of both phases, split into `offline_comm_MB` and `online_comm_MB`; `table_s` = Cuckoo table alone; `osn_MB` = switching-network traffic |
 | DensePSI+ | `offline_s` = HE preparation + MPC connection and Base OT; `online_s` = client online time; `he_MB`, `mpc_MB` = both parties' HE and ABY traffic; `offline_comm_MB` = Base-OT payload; `total_comm_MB` = offline + online; Table 6 columns are `lookup_ms`, `mul_ms`, `exposed_msb_ms`, `online_total_ms`, all measured on the server so that they share one timeline |
 
 Communication is in MB (10^6 bytes).

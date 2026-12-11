@@ -29,28 +29,28 @@ t2-dense-N32-NX28	comm_MB	7.87
 t2-dense-N32-NX30	online_s	42.45
 t2-dense-N32-NX30	comm_MB	7.88
 t3-sparse-N64-NX18-NY10	offline_s	0.64
-t3-sparse-N64-NX18-NY10	online_s	1.43
+t3-sparse-N64-NX18-NY10	online_noflood_s	1.37
 t3-sparse-N64-NX18-NY10	comm_MB	81.82
 t3-sparse-N64-NX20-NY10	offline_s	1.58
-t3-sparse-N64-NX20-NY10	online_s	2.16
+t3-sparse-N64-NX20-NY10	online_noflood_s	2.09
 t3-sparse-N64-NX20-NY10	comm_MB	92.83
 t3-sparse-N48-NX22-NY10	offline_s	4.53
-t3-sparse-N48-NX22-NY10	online_s	2.85
+t3-sparse-N48-NX22-NY10	online_noflood_s	2.78
 t3-sparse-N48-NX22-NY10	comm_MB	103.84
 t3-sparse-N64-NX22-NY10	offline_s	4.24
-t3-sparse-N64-NX22-NY10	online_s	2.81
+t3-sparse-N64-NX22-NY10	online_noflood_s	2.75
 t3-sparse-N64-NX22-NY10	comm_MB	103.84
 t3-sparse-N48-NX22-NY12	offline_s	4.26
-t3-sparse-N48-NX22-NY12	online_s	2.75
+t3-sparse-N48-NX22-NY12	online_noflood_s	2.69
 t3-sparse-N48-NX22-NY12	comm_MB	103.84
 t3-sparse-N64-NX22-NY12	offline_s	4.21
-t3-sparse-N64-NX22-NY12	online_s	2.84
+t3-sparse-N64-NX22-NY12	online_noflood_s	2.78
 t3-sparse-N64-NX22-NY12	comm_MB	103.84
 t3-sparse-N64-NX26-NY10	offline_s	69.76
-t3-sparse-N64-NX26-NY10	online_s	20.38
+t3-sparse-N64-NX26-NY10	online_noflood_s	20.32
 t3-sparse-N64-NX26-NY10	comm_MB	147.89
 t3-sparse-N64-NX28-NY10	offline_s	315.07
-t3-sparse-N64-NX28-NY10	online_s	57.18
+t3-sparse-N64-NX28-NY10	online_noflood_s	57.11
 t3-sparse-N64-NX28-NY10	comm_MB	186.44
 t4-dense-NX24-NY10	online_s	42.19
 t4-dense-NX24-NY10	comm_MB	7.88
@@ -154,14 +154,34 @@ ny-packed-wan-NY14	offline_s	4.00
 ny-packed-wan-NY14	online_s	37.37
 ny-packed-wan-NY14	total_s	41.37
 ny-packed-wan-NY14	total_comm_MB	114.33
-# t7-*: Table 7, SparsePSI totals (offline + online) on the shaped LAN and WAN.
-t7-sparse-lan-N64-NX26-NY10	total_s	88.81
+# t7-*: Table 5, SparsePSI rows on the shaped LAN and WAN, without the
+# response-flooding step (as Table 3).
+# fig4-dense-N32-h2: the DensePSI h = 2 row of Table 4.
+fig4-dense-N32-h2	online_s	28.71
+fig4-dense-N32-h2	comm_MB	14.86
+t7-sparse-lan-N64-NX26-NY10	offline_s	68.85
+t7-sparse-lan-N64-NX26-NY10	online_noflood_s	19.90
+t7-sparse-lan-N64-NX26-NY10	total_noflood_s	88.75
+t7-sparse-lan-N64-NX26-NY10	offline_comm_MB	35.70
+t7-sparse-lan-N64-NX26-NY10	online_comm_MB	112.19
 t7-sparse-lan-N64-NX26-NY10	comm_MB	147.89
-t7-sparse-lan-N64-NX28-NY10	total_s	366.14
+t7-sparse-lan-N64-NX28-NY10	offline_s	309.55
+t7-sparse-lan-N64-NX28-NY10	online_noflood_s	56.53
+t7-sparse-lan-N64-NX28-NY10	total_noflood_s	366.08
+t7-sparse-lan-N64-NX28-NY10	offline_comm_MB	35.70
+t7-sparse-lan-N64-NX28-NY10	online_comm_MB	150.73
 t7-sparse-lan-N64-NX28-NY10	comm_MB	186.44
-t7-sparse-wan-N64-NX26-NY10	total_s	113.02
+t7-sparse-wan-N64-NX26-NY10	offline_s	77.23
+t7-sparse-wan-N64-NX26-NY10	online_noflood_s	35.73
+t7-sparse-wan-N64-NX26-NY10	total_noflood_s	112.96
+t7-sparse-wan-N64-NX26-NY10	offline_comm_MB	35.70
+t7-sparse-wan-N64-NX26-NY10	online_comm_MB	112.19
 t7-sparse-wan-N64-NX26-NY10	comm_MB	147.89
-t7-sparse-wan-N64-NX28-NY10	total_s	389.06
+t7-sparse-wan-N64-NX28-NY10	offline_s	306.05
+t7-sparse-wan-N64-NX28-NY10	online_noflood_s	82.94
+t7-sparse-wan-N64-NX28-NY10	total_noflood_s	388.99
+t7-sparse-wan-N64-NX28-NY10	offline_comm_MB	35.70
+t7-sparse-wan-N64-NX28-NY10	online_comm_MB	150.73
 t7-sparse-wan-N64-NX28-NY10	comm_MB	186.44
 # abl-*: Appendix C selector ablation, one cold-start query (total_s).
 abl-dense-lan-N24-NX18-direct	total_s	1.31
