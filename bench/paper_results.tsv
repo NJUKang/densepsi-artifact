@@ -154,9 +154,11 @@ ny-packed-wan-NY14	total_s	41.37
 ny-packed-wan-NY14	total_comm_MB	114.33
 # t7-*: Table 5, SparsePSI rows on the shaped LAN and WAN, without the
 # response-flooding step (as Table 3).
-# fig4-dense-N32-h2: the DensePSI h = 2 row of Table 4.
-fig4-dense-N32-h2	online_s	28.71
-fig4-dense-N32-h2	comm_MB	14.86
+# Table 4 also uses the offline times below.
+t2-dense-N24-NX20	offline_s	0.01
+t2-dense-N32-NX28	offline_s	6.13
+t6-packed-lan-N24-NX20	offline_s	0.30
+t6-packed-lan-N24-NX20	offline_comm_MB	0.10
 t7-sparse-lan-N64-NX26-NY10	offline_s	68.85
 t7-sparse-lan-N64-NX26-NY10	online_noflood_s	19.90
 t7-sparse-lan-N64-NX26-NY10	total_noflood_s	88.75
