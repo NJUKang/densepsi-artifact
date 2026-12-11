@@ -26,11 +26,9 @@
 t2-dense-N24-NX16	table2	dense	lan	24	16	10	4	zstd	8192	default	2
 t2-dense-N24-NX18	table2	dense	lan	24	18	10	4	zstd	8192	default	2
 t2-dense-N24-NX20	table2	dense	lan	24	20	10	4	zstd	8192	default	2
-t2-dense-N24-NX22	table2	dense	lan	24	22	10	4	zstd	8192	default	2
 t2-dense-N32-NX24	table2	dense	lan	32	24	10	4	zstd	8192	default	2
 t2-dense-N32-NX26	table2	dense	lan	32	26	10	4	zstd	8192	default	2
 t2-dense-N32-NX28	table2	dense	lan	32	28	10	4	zstd	8192	default	2
-t2-dense-N32-NX30	table2	dense	lan	32	30	10	4	zstd	8192	default	2
 t3-sparse-N64-NX18-NY10	table3	sparse	lan	64	18	10	2	none	16384	default	2
 t3-sparse-N64-NX20-NY10	table3	sparse	lan	64	20	10	2	none	16384	default	2
 t3-sparse-N48-NX22-NY10	table3	sparse	lan	48	22	10	2	none	16384	default	2

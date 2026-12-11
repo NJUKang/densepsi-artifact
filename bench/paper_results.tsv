@@ -18,16 +18,12 @@ t2-dense-N24-NX18	online_s	0.64
 t2-dense-N24-NX18	comm_MB	4.91
 t2-dense-N24-NX20	online_s	0.62
 t2-dense-N24-NX20	comm_MB	4.91
-t2-dense-N24-NX22	online_s	0.62
-t2-dense-N24-NX22	comm_MB	4.92
 t2-dense-N32-NX24	online_s	41.57
 t2-dense-N32-NX24	comm_MB	7.88
 t2-dense-N32-NX26	online_s	41.56
 t2-dense-N32-NX26	comm_MB	7.86
 t2-dense-N32-NX28	online_s	42.18
 t2-dense-N32-NX28	comm_MB	7.87
-t2-dense-N32-NX30	online_s	42.45
-t2-dense-N32-NX30	comm_MB	7.88
 t3-sparse-N64-NX18-NY10	offline_s	0.64
 t3-sparse-N64-NX18-NY10	online_noflood_s	1.37
 t3-sparse-N64-NX18-NY10	comm_MB	81.82

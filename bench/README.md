@@ -9,7 +9,7 @@ intersection.
 
 | Paper | `bench.sh` selector | Protocol | What varies | Paper time per run |
 | --- | --- | --- | --- | --- |
-| Table 2 | `table2` | DensePSI | `NX = 2^16..2^30` at `N = 2^24, 2^32` | 0.6–40 s online |
+| Table 2 | `table2` | DensePSI | `NX = 2^16..2^20` at `N = 2^24`, `NX = 2^24..2^28` at `N = 2^32` | 0.6–42 s online |
 | Table 3 | `table3` | SparsePSI | `NX = 2^18..2^28`, `N = 2^48, 2^64`, `NY = 2^10, 2^12` | 1.6–400 s ([see note](#table-3-and-oblivious-alignment)) |
 | Table 4 | `table4` | DensePSI, DensePSI+ | `NX = 2^24, 2^28`, `NY = 2^10, 2^12` | 3–40 s online |
 | Table 5 | `table5` | DensePSI+ | `NX = 2^26..2^30`, LAN and WAN | 6–30 s |
