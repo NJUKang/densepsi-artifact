@@ -189,7 +189,7 @@ client_make_request(client_ctx &client, const psi_params &params,
     else {
         auto adjusted = ps::encrypt_scaled_seeded(fp, fingerprint_correction,
                                                  params.context, client.secret_key);
-        cts_size += adjusted.save(stream, seal::compr_mode_type::none);
+        cts_size += adjusted.save(stream);  // default compression, as above
     }
 #endif
 

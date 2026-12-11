@@ -33,8 +33,9 @@ needs a build with a different number of executions and is not in the matrix.
 
 ## Running
 
-The DensePSI rows report communication with SEAL's zstd serialization
-compression and the other rows without, so build both variants (the Docker
+All rows whose communication the paper reports use SEAL's zstd
+serialization compression; the DensePSI ablation and flooding rows, which
+report time only, use the build without it. Build both variants (the Docker
 image already has both):
 
 ```sh
