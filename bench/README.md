@@ -1,8 +1,8 @@
 # Reproducing the paper's measurements
 
 [`experiments.tsv`](experiments.tsv) has one row for every DensePSI,
-SparsePSI, and DensePSI+ entry in Tables 2–7 and Figure 4 of the paper, and
-for the measurements quoted in Sections 7.1 and 7.5 and Appendix C.
+SparsePSI, and DensePSI+ entry in Tables 2–7 and Figure 5 of the paper, and
+for the measurements quoted in Sections 7.1 and 7.5 and Appendix F.1.
 [`scripts/bench.sh`](../scripts/bench.sh) runs selected rows with the
 parameters of Section 7.1, three repetitions each, and checks every
 intersection.
@@ -14,10 +14,9 @@ intersection.
 | Table 4 | `table4` | DensePSI, DensePSI+ | `NX = 2^24, 2^28`, `NY = 2^10, 2^12` | 3–40 s online |
 | Table 5 | `table5` | DensePSI+ | `NX = 2^26..2^30`, LAN and WAN | 6–30 s |
 | Table 6 | `table6` | DensePSI+ | `N = 2^24, 2^32`, LAN and WAN | 0.3–8.4 s online |
-| Figure 4 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
+| Figure 5 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
 | Table 7 | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26, 2^28`, LAN and WAN | 7–42 s ([see note](#client-set-size-rows)) |
-| Table 5 | `table7` | SparsePSI | `NX = 2^26, 2^28` at `N = 2^64`, LAN and WAN | 92–405 s |
-| Appendix C | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–58 s |
+| Appendix F.1 | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–58 s |
 | Section 7.5 | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
 | Section 7.5 | `wide` | DensePSI+ | `N = 2^34, 2^36` | 18–81 s |
 | Section 7.1 | `flood` | DensePSI, DensePSI+ | response flooding on and off at `D = 16384` | not reported yet |
@@ -26,9 +25,9 @@ Times are the paper's offline + online times with 32 threads on two Intel Xeon
 Gold 6326 CPUs; DensePSI key generation and setup come on top. Rows with
 `NX = 2^30` and the `N = 2^36` row (about 37 GB on the server) need a machine
 with memory comparable to the paper's 192 GB.
-Table 1 is asymptotic and has no experiment. The baselines in Table 2 (PEPSI),
-Table 5 (APSI, Recurrent PSI, Ling et al.), and Table 7 (Phasing) are separate
-public projects and are not run here. The `β = 2` comparison in Appendix F
+Table 1 is asymptotic and has no experiment. The baselines in Table 2 (PEPSI)
+and Table 5 (APSI, Recurrent PSI, Ling et al.) are separate public
+projects and are not run here. The `β = 2` comparison in Appendix E.2
 needs a build with a different number of executions and is not in the matrix.
 
 ## Running
@@ -101,7 +100,7 @@ level less and leaves about 43 bits. The `NY = 2^14` rows use `D = 32768`,
 `D = b = 2^14`, `k = 2`, `h = 2`. The coefficient-modulus chain is the
 binary's default for `(h, D)` unless the matrix names one.
 
-Figure 4 uses `NX = 2^20` and `NY = 2^10`. For `h ≤ 4` it uses `D = 8192` and
+Figure 5 uses `NX = 2^20` and `NY = 2^10`. For `h ≤ 4` it uses `D = 8192` and
 the same default chains as the tables (`58,36,36,48` for `h = 2`,
 `58,30,30,30,30,40` for `h = 3, 4`), so its `h = 4` points are the
 configuration of Tables 2 and 4–6. For `h ≥ 5` the depth does not fit SEAL's
@@ -113,7 +112,7 @@ shorter `58,36,36,36,36,48` leaves 7–8 bits and occasionally fails).
 
 | Protocol | Columns of `summary.csv` |
 | --- | --- |
-| DensePSI | `offline_s` = server setup; `online_s` = server online time; `total_s` = both (the ablation's cold-start time); `comm_MB` = relinearization keys + query + response; `query_resp_MB` = query + response only (Figure 4); `selector_recovery_ms`, `selector_ctct` = selector recovery time and ciphertext multiplications; `flood_ms` = response flooding |
+| DensePSI | `offline_s` = server setup; `online_s` = server online time; `total_s` = both (the ablation's cold-start time); `comm_MB` = relinearization keys + query + response; `query_resp_MB` = query + response only (Figure 5); `selector_recovery_ms`, `selector_ctct` = selector recovery time and ciphertext multiplications; `flood_ms` = response flooding |
 | SparsePSI | `offline_s` = public seed, key transfer, permutation expansion, Cuckoo table, and oblivious switching network; `online_s` = queries, flooded lookups, and aggregation; `total_s` = both; `online_noflood_s`, `total_noflood_s` = the same without the response-flooding step (`flood_s`), as reported in the paper; `comm_MB` = all traffic of both phases, split into `offline_comm_MB` and `online_comm_MB`; `table_s` = Cuckoo table alone; `osn_MB` = switching-network traffic |
 | DensePSI+ | `offline_s` = HE preparation + MPC connection and Base OT; `online_s` = client online time; `he_MB`, `mpc_MB` = both parties' HE and ABY traffic; `offline_comm_MB` = Base-OT payload; `total_comm_MB` = offline + online; Table 6 columns are `lookup_ms`, `mul_ms`, `exposed_msb_ms`, `online_total_ms`, all measured on the server so that they share one timeline |
 
@@ -155,7 +154,7 @@ per row, and `bench.sh` derives the address and position bit lengths from it
 values, so `compare.py` checks them like the table rows; the communication
 column is `total_comm_MB` (offline + online).
 
-## Rows for Sections 7.1 and 7.5 and Appendix C
+## Rows for Sections 7.1 and 7.5 and Appendix F.1
 
 - `ablation`: DensePSI at `N = 2^24, NX = 2^18` (LAN and WAN) and
   `N = 2^32, NX = 2^26` (LAN), `NY = 2^10`. The `direct` rows send one-hot

@@ -3,7 +3,7 @@
 #
 #   scripts/bench.sh [options] SELECTOR...
 #
-# SELECTOR is a table name from the second column (table2 ... table7, fig4,
+# SELECTOR is a table name from the second column (table2 ... table6, fig4,
 # ny, ablation, intersection, wide, flood), an experiment id from the first
 # column, or "all". The last column of the matrix (env) can set INTERSECTION
 # for one row and the switches PSI_NO_SELECTOR_REUSE and PSI_CIRCUIT_PRIVACY.

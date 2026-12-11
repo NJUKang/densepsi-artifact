@@ -71,7 +71,7 @@ def main(argv):
               "without the oblivious-alignment output phase; see bench/README.md.")
     if shown == 0:
         print("No experiment in summary.csv has paper values "
-              "(Figure 4 rows have none).")
+              "(Figure 5 rows have none).")
     return 0
 
 

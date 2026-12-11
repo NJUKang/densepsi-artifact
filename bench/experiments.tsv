@@ -1,4 +1,4 @@
-# Benchmark matrix for the paper's evaluation (Section 7 and Appendix C).
+# Benchmark matrix for the paper's evaluation (Section 7 and Appendix F.1).
 # Columns: id table mode network log2_N log2_NX log2_NY hamming_weight seal_compression poly_degree coeff_modulus k env
 # DensePSI+ rows at D = 8192 use h = 2 with the 218-bit chain 58,30,30,30,30,40:
 # with h = 4, the multiplication by the random mask plaintext leaves only
@@ -10,18 +10,18 @@
 # mode: dense=DensePSI, packed=DensePSI+, sparse=SparsePSI.
 # network: the profile the paper reports for this row (lan or wan); see scripts/netem.sh.
 # Fixed parameters (Section 7.1) are set in scripts/bench.sh.
-# seal_compression: zstd for DensePSI rows (Tables 2 and 4, Figure 4), whose
+# seal_compression: zstd for DensePSI rows (Tables 2 and 4, Figure 5), whose
 # reported communication uses SEAL zstd serialization; none for the
 # DensePSI+ and SparsePSI rows, which were measured without compression.
 # poly_degree: D; DensePSI/DensePSI+ use b = D bins.
 # k: number of Cuckoo hash functions (2 except where noted).
 # coeff_modulus: comma-separated prime bit sizes, or default for the chain the
 # binary selects from h.
-# fig4 rows reproduce Appendix C (Figure 4): NX = 2^20, NY = 2^10. For h <= 4
+# fig4 rows reproduce Appendix F.1 (Figure 5): NX = 2^20, NY = 2^10. For h <= 4
 # they use D = 8192 and the chain the binary selects by default, as in Tables
 # 2 and 4-6: 58,36,36,48 (h=2) and 58,30,30,30,30,40 (h=3,4). For h >= 5 the
 # depth does not fit SEAL's 128-bit bound at D = 8192, so those rows use
-# D = 16384 with 58,36,36,36,36,36,48. Figure 4 reports query plus response
+# D = 16384 with 58,36,36,36,36,36,48. Figure 5 reports query plus response
 # ciphertexts without the relinearization keys (column query_resp_MB).
 t2-dense-N24-NX16	table2	dense	lan	24	16	10	4	zstd	8192	default	2
 t2-dense-N24-NX18	table2	dense	lan	24	18	10	4	zstd	8192	default	2
@@ -92,12 +92,7 @@ ny-packed-lan-NX28-NY8	ny	packed	lan	32	28	8	2	none	8192	58,30,30,30,30,40	2
 ny-packed-wan-NX28-NY8	ny	packed	wan	32	28	8	2	none	8192	58,30,30,30,30,40	2
 ny-packed-lan-NX28-NY14	ny	packed	lan	32	28	14	4	none	32768	60,50,50,45,45,50,50,60	4
 ny-packed-wan-NX28-NY14	ny	packed	wan	32	28	14	4	none	32768	60,50,50,45,45,50,50,60	4
-# table7: Table 7 (Appendix), SparsePSI at N = 2^64 on the shaped LAN and WAN.
-t7-sparse-lan-N64-NX26-NY10	table7	sparse	lan	64	26	10	2	none	16384	default	2	-
-t7-sparse-lan-N64-NX28-NY10	table7	sparse	lan	64	28	10	2	none	16384	default	2	-
-t7-sparse-wan-N64-NX26-NY10	table7	sparse	wan	64	26	10	2	none	16384	default	2	-
-t7-sparse-wan-N64-NX28-NY10	table7	sparse	wan	64	28	10	2	none	16384	default	2	-
-# ablation: Appendix C selector ablation, DensePSI with direct one-hot selectors
+# ablation: Appendix F.1 selector ablation, DensePSI with direct one-hot selectors
 # (h = 1), constant-weight selectors without product reuse, and the default
 # shared products; all use the h = 4 chain and no SEAL compression.
 abl-dense-lan-N24-NX18-direct	ablation	dense	lan	24	18	10	1	none	8192	58,30,30,30,30,40	2	-
