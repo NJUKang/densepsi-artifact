@@ -130,18 +130,20 @@ t6-packed-lan-N24-NX20	lookup_ms	317.53
 t6-packed-lan-N24-NX20	mul_ms	79.28
 t6-packed-lan-N24-NX20	exposed_msb_ms	8.19
 t6-packed-lan-N24-NX20	online_total_ms	326.01
-t6-packed-lan-N32-NX28	lookup_ms	4692.87
-t6-packed-lan-N32-NX28	mul_ms	77.80
-t6-packed-lan-N32-NX28	exposed_msb_ms	7.31
-t6-packed-lan-N32-NX28	online_total_ms	4700.41
+# Table 6 at N = 2^32 uses the Table 5 run t5-packed-lan-NX28-NY10.
+t5-packed-lan-NX28-NY10	lookup_ms	4598.79
+t5-packed-lan-NX28-NY10	mul_ms	69.79
+t5-packed-lan-NX28-NY10	exposed_msb_ms	8.73
+t5-packed-lan-NX28-NY10	online_total_ms	4607.78
 t6-packed-wan-N24-NX20	lookup_ms	2161.44
 t6-packed-wan-N24-NX20	mul_ms	2067.75
 t6-packed-wan-N24-NX20	exposed_msb_ms	2103.81
 t6-packed-wan-N24-NX20	online_total_ms	4265.61
-t6-packed-wan-N32-NX28	lookup_ms	8991.70
-t6-packed-wan-N32-NX28	mul_ms	2077.03
-t6-packed-wan-N32-NX28	exposed_msb_ms	713.48
-t6-packed-wan-N32-NX28	online_total_ms	9705.51
+# Table 6 at N = 2^32 uses the Table 5 run t5-packed-wan-NX28-NY10.
+t5-packed-wan-NX28-NY10	lookup_ms	9242.17
+t5-packed-wan-NX28-NY10	mul_ms	2080.23
+t5-packed-wan-NX28-NY10	exposed_msb_ms	713.72
+t5-packed-wan-NX28-NY10	online_total_ms	9956.15
 ny-packed-lan-NY8	total_s	7.31
 ny-packed-lan-NY8	total_comm_MB	27.04
 ny-packed-wan-NY8	offline_s	2.66
@@ -154,13 +156,12 @@ ny-packed-wan-NY14	offline_s	4.09
 ny-packed-wan-NY14	online_s	38.95
 ny-packed-wan-NY14	total_s	43.04
 ny-packed-wan-NY14	total_comm_MB	109.01
-# Table 4 also uses the offline times below (DensePSI+ at N = 2^32 from
-# t4-packed-NX28-NY10).
+# Table 4 also uses the offline times below; its DensePSI+ row at N = 2^32 is
+# the Table 5 row t5-packed-lan-NX28-NY10.  The t4-packed rows are not printed.
 t2-dense-N24-NX20	offline_s	0.01
 t2-dense-N32-NX28	offline_s	6.13
 t6-packed-lan-N24-NX20	offline_s	0.30
 t6-packed-lan-N24-NX20	offline_comm_MB	0.10
-t4-packed-NX28-NY10	offline_s	6.51
 # t7-*: Section 7.5, SparsePSI at N = 2^64 on the shaped LAN and WAN,
 # without the response-flooding step (as Table 3).
 t7-sparse-lan-N64-NX26-NY10	offline_s	70.96
