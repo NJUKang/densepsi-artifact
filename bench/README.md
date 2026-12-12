@@ -122,10 +122,10 @@ Communication is in MB (10^6 bytes).
 
 ## Table 3 and oblivious alignment
 
-`SparsePSI` always runs the oblivious-alignment output phase. The Table 3 values in
-`paper_results.tsv` come from the submitted paper, which measured SparsePSI
-without it, so `compare.py` shows higher SparsePSI costs until the paper's
-table is updated. On one 4-thread machine, one repetition each:
+`SparsePSI` always runs the oblivious-alignment output phase, and the
+Table 3 values in `paper_results.tsv` include it. The submitted paper measured
+SparsePSI without it. For reference, one repetition each on one 4-thread
+machine, before SEAL compression was enabled for SparsePSI:
 
 | Row | Offline (s) without → with | Online (s) without → with | Communication (MB) without → with |
 | --- | --- | --- | --- |
