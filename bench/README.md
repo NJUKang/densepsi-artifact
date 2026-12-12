@@ -20,7 +20,7 @@ intersection.
 | Appendix F.1 | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–87 s |
 | not in the paper | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
 | Section 7.5 | `wide` | DensePSI+ | `N = 2^34, 2^36` | 18–81 s |
-| Section 7.1 | `flood` | DensePSI, DensePSI+ | response flooding on and off at `D = 16384` | not reported yet |
+| Appendix F.3 | `flood` | DensePSI, DensePSI+ | response flooding on and off at `D = 16384` | not reported in the paper |
 
 Times are the paper's offline + online times with 32 threads on two Intel Xeon
 Gold 6326 CPUs; DensePSI key generation and setup come on top. Rows with
