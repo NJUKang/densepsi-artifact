@@ -59,9 +59,13 @@ int create_client_socket(const char *ipaddr, uint16_t port) {
         exit(1);
     }
 
-    while (connect(fd, (sockaddr *)&addr, sizeof(addr)) < 0) {
-        std::cerr << "connection failed, retrying..." << std::endl;
-        sleep(5);
+    // Poll every 50 ms: a long back-off would leave the server idle in its
+    // timed offline phase until the client's next attempt.
+    for (unsigned attempt = 0;
+         connect(fd, (sockaddr *)&addr, sizeof(addr)) < 0; ++attempt) {
+        if (attempt % 100 == 0)
+            std::cerr << "connection failed, retrying..." << std::endl;
+        usleep(50000);
     }
 
     return fd;

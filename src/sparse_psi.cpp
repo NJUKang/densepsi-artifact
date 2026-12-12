@@ -30,7 +30,9 @@ struct Wire {
     std::string blob(const std::string& name){uint64_t n=0;receive(&n,8);ps::require(n<(uint64_t(1)<<32),"oversized blob");std::string s(n,'\0');receive(s.data(),n);payload[name]+=n;return s;}
     template<class T>void send_vec(const std::vector<T>& v,const std::string& name){send_blob(std::string_view((const char*)v.data(),v.size()*sizeof(T)),name);}
     template<class T>std::vector<T> vec(const std::string& name,size_t n){auto s=blob(name);ps::require(s.size()==n*sizeof(T),"vector size");std::vector<T> v(n);std::memcpy(v.data(),s.data(),s.size());return v;}
-    void send_ct(const seal::Ciphertext& ct,const std::string& name){std::stringstream s;ct.save(s,seal::compr_mode_type::none);send_blob(s.str(),name);}
+    // SEAL objects use the build's default compression (PSI_SEAL_COMPRESSION),
+    // as in DensePSI and DensePSI+.
+    void send_ct(const seal::Ciphertext& ct,const std::string& name){std::stringstream s;ct.save(s);send_blob(s.str(),name);}
     seal::Ciphertext ct(const seal::SEALContext& context,const std::string& name){std::stringstream s(blob(name));seal::Ciphertext c;c.load(context,s);return c;}
 };
 
@@ -120,7 +122,7 @@ int main(int argc,char** argv)try{
             else write_sparse_public_seed_file(seed_file,seed_bytes);
         }
         auto begin=ps::Clock::now();seal::KeyGenerator kg(params.context);auto serial_pk=kg.create_public_key();
-        std::stringstream pkbytes;serial_pk.save(pkbytes,seal::compr_mode_type::none);pk.load(params.context,pkbytes);
+        std::stringstream pkbytes;serial_pk.save(pkbytes);pk.load(params.context,pkbytes);
         client=std::make_unique<client_ctx>(client_ctx{.secret_key=kg.secret_key(),.public_key=pk,.relin_keys=kg.create_relin_keys()});
         key_ms=ps::ms(begin);wire.send_blob(pkbytes.str(),"public_key");
     }
@@ -179,7 +181,7 @@ int main(int argc,char** argv)try{
         for(int e=0;e<3;++e){auto ct=wire.ct(params.context,"masked_lookup");budgets.push_back(decryptor.invariant_noise_budget(ct));ps::require(budgets.back()>0,"flooded lookup noise exhausted");decryptor.decrypt(ct,pt);encoder.decode(pt,block);std::copy_n(block.begin(),D,u.begin()+e*D);}
         auto w=wire.vec<uint64_t>("w",n);seal::Encryptor encryptor(params.context,client->secret_key);
         for(size_t j=0;j<3;++j){block.assign(D,0);for(size_t i=0;i<NY;++i){auto k=j*NY+i;block[i]=ps::sub(ps::sub(u[pi[k]],w[osn.pi0[k]]),osn.v[k]);}
-            encoder.encode(block,pt);std::stringstream bytes;encryptor.encrypt_symmetric(pt).save(bytes,seal::compr_mode_type::none);wire.send_blob(bytes.str(),"alpha");}
+            encoder.encode(block,pt);std::stringstream bytes;encryptor.encrypt_symmetric(pt).save(bytes);wire.send_blob(bytes.str(),"alpha");}
         auto ct=wire.ct(params.context,"output");budgets.push_back(decryptor.invariant_noise_budget(ct));ps::require(budgets.back()>0,"aggregate noise exhausted");decryptor.decrypt(ct,pt);encoder.decode(pt,block);
         size_t errors=0;for(size_t i=0;i<NY;++i){bool match=block[i]==0;matches+=match;errors+=match!=(i<I);}uint8_t okay=errors==0;wire.send(&okay,1);ps::require(okay,"membership output mismatch");
     }
