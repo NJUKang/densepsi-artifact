@@ -124,6 +124,16 @@ t5-packed-lan-NX30-NY10	online_comm_MB	26.94
 t5-packed-lan-NX30-NY10	offline_s	23.03
 t5-packed-lan-NX30-NY10	online_s	4.75
 t5-packed-lan-NX30-NY10	total_s	27.78
+t5-packed-wan-NX30-NY12	offline_comm_MB	0.10
+t5-packed-wan-NX30-NY12	online_comm_MB	26.95
+t5-packed-wan-NX30-NY12	offline_s	22.91
+t5-packed-wan-NX30-NY12	online_s	9.61
+t5-packed-wan-NX30-NY12	total_s	32.51
+t5-packed-lan-NX30-NY12	offline_comm_MB	0.10
+t5-packed-lan-NX30-NY12	online_comm_MB	26.95
+t5-packed-lan-NX30-NY12	offline_s	22.71
+t5-packed-lan-NX30-NY12	online_s	4.52
+t5-packed-lan-NX30-NY12	total_s	27.23
 t6-packed-lan-N24-NX20	online_s	0.33
 t6-packed-lan-N24-NX20	online_comm_MB	19.75
 t6-packed-lan-N24-NX20	lookup_ms	317.53
