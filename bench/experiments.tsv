@@ -50,11 +50,13 @@ t5-packed-lan-NX26-NY12	table5	packed	lan	32	26	12	2	zstd	8192	58,30,30,30,30,40
 t5-packed-lan-NX28-NY10	table5	packed	lan	32	28	10	2	zstd	8192	58,30,30,30,30,40	2
 t5-packed-lan-NX28-NY12	table5	packed	lan	32	28	12	2	zstd	8192	58,30,30,30,30,40	2
 t5-packed-lan-NX30-NY10	table5	packed	lan	32	30	10	2	zstd	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX30-NY12	table5	packed	lan	32	30	12	2	zstd	8192	58,30,30,30,30,40	2
 t5-packed-wan-NX26-NY10	table5	packed	wan	32	26	10	2	zstd	8192	58,30,30,30,30,40	2
 t5-packed-wan-NX26-NY12	table5	packed	wan	32	26	12	2	zstd	8192	58,30,30,30,30,40	2
 t5-packed-wan-NX28-NY10	table5	packed	wan	32	28	10	2	zstd	8192	58,30,30,30,30,40	2
 t5-packed-wan-NX28-NY12	table5	packed	wan	32	28	12	2	zstd	8192	58,30,30,30,30,40	2
 t5-packed-wan-NX30-NY10	table5	packed	wan	32	30	10	2	zstd	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX30-NY12	table5	packed	wan	32	30	12	2	zstd	8192	58,30,30,30,30,40	2
 t6-packed-lan-N24-NX20	table6	packed	lan	24	20	10	2	zstd	8192	58,30,30,30,30,40	2
 t6-packed-lan-N32-NX28	table6	packed	lan	32	28	10	2	zstd	8192	58,30,30,30,30,40	2
 t6-packed-wan-N24-NX20	table6	packed	wan	24	20	10	2	zstd	8192	58,30,30,30,30,40	2
