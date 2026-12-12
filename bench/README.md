@@ -17,7 +17,7 @@ intersection.
 | Figure 5 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
 | Table 7 | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26, 2^28`, LAN and WAN | 7–42 s ([see note](#client-set-size-rows)) |
 | Section 7.5 | `table7` | SparsePSI | `NX = 2^26, 2^28` at `N = 2^64`, LAN and WAN | 92–405 s |
-| Appendix F.1 | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–58 s |
+| Appendix F.1 | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–104 s |
 | not in the paper | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
 | Section 7.5 | `wide` | DensePSI+ | `N = 2^34, 2^36` | 18–81 s |
 | Section 7.1 | `flood` | DensePSI, DensePSI+ | response flooding on and off at `D = 16384` | not reported yet |
@@ -33,9 +33,9 @@ needs a build with a different number of executions and is not in the matrix.
 
 ## Running
 
-All rows whose communication the paper reports use SEAL's zstd
-serialization compression; the DensePSI ablation and flooding rows, which
-report time only, use the build without it. Build both variants (the Docker
+All rows whose communication the paper reports, including the DensePSI
+ablation, use SEAL's zstd serialization compression; the flooding rows,
+which report time only, use the build without it. Build both variants (the Docker
 image already has both):
 
 ```sh
@@ -161,8 +161,8 @@ column is `total_comm_MB` (offline + online).
 - `ablation`: DensePSI at `N = 2^24, NX = 2^18` (LAN and WAN) and
   `N = 2^32, NX = 2^26` (LAN), `NY = 2^10`. The `direct` rows send one-hot
   selectors (`h = 1`), the `noreuse` rows set `PSI_NO_SELECTOR_REUSE=1`, and
-  the `shared` rows are the default. All use the `h = 4` chain and no SEAL
-  compression, so communication is larger than in Table 2. Compare `total_s`.
+  the `shared` rows are the default. All use the `h = 4` chain
+  `58,30,30,30,30,40` with zstd, so communication differs from Table 2. Compare `total_s`.
 - `intersection`: DensePSI+ at `N = 2^32, NX = 2^26`, LAN, with 0, 512 and
   1024 common items. The paper no longer reports these rows; they check that
   the cost does not depend on the intersection size.

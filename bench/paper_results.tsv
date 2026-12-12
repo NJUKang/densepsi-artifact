@@ -124,24 +124,36 @@ t5-packed-lan-NX30-NY10	online_comm_MB	26.94
 t5-packed-lan-NX30-NY10	offline_s	23.03
 t5-packed-lan-NX30-NY10	online_s	4.75
 t5-packed-lan-NX30-NY10	total_s	27.78
+t5-packed-wan-NX30-NY12	offline_comm_MB	0.10
+t5-packed-wan-NX30-NY12	online_comm_MB	26.95
+t5-packed-wan-NX30-NY12	offline_s	22.91
+t5-packed-wan-NX30-NY12	online_s	9.61
+t5-packed-wan-NX30-NY12	total_s	32.51
+t5-packed-lan-NX30-NY12	offline_comm_MB	0.10
+t5-packed-lan-NX30-NY12	online_comm_MB	26.95
+t5-packed-lan-NX30-NY12	offline_s	22.71
+t5-packed-lan-NX30-NY12	online_s	4.52
+t5-packed-lan-NX30-NY12	total_s	27.23
 t6-packed-lan-N24-NX20	online_s	0.33
 t6-packed-lan-N24-NX20	online_comm_MB	19.75
 t6-packed-lan-N24-NX20	lookup_ms	317.53
 t6-packed-lan-N24-NX20	mul_ms	79.28
 t6-packed-lan-N24-NX20	exposed_msb_ms	8.19
 t6-packed-lan-N24-NX20	online_total_ms	326.01
-t6-packed-lan-N32-NX28	lookup_ms	4692.87
-t6-packed-lan-N32-NX28	mul_ms	77.80
-t6-packed-lan-N32-NX28	exposed_msb_ms	7.31
-t6-packed-lan-N32-NX28	online_total_ms	4700.41
+# Table 6 at N = 2^32 uses the Table 5 run t5-packed-lan-NX28-NY10.
+t5-packed-lan-NX28-NY10	lookup_ms	4598.79
+t5-packed-lan-NX28-NY10	mul_ms	69.79
+t5-packed-lan-NX28-NY10	exposed_msb_ms	8.73
+t5-packed-lan-NX28-NY10	online_total_ms	4607.78
 t6-packed-wan-N24-NX20	lookup_ms	2161.44
 t6-packed-wan-N24-NX20	mul_ms	2067.75
 t6-packed-wan-N24-NX20	exposed_msb_ms	2103.81
 t6-packed-wan-N24-NX20	online_total_ms	4265.61
-t6-packed-wan-N32-NX28	lookup_ms	8991.70
-t6-packed-wan-N32-NX28	mul_ms	2077.03
-t6-packed-wan-N32-NX28	exposed_msb_ms	713.48
-t6-packed-wan-N32-NX28	online_total_ms	9705.51
+# Table 6 at N = 2^32 uses the Table 5 run t5-packed-wan-NX28-NY10.
+t5-packed-wan-NX28-NY10	lookup_ms	9242.17
+t5-packed-wan-NX28-NY10	mul_ms	2080.23
+t5-packed-wan-NX28-NY10	exposed_msb_ms	713.72
+t5-packed-wan-NX28-NY10	online_total_ms	9956.15
 ny-packed-lan-NY8	total_s	7.31
 ny-packed-lan-NY8	total_comm_MB	27.04
 ny-packed-wan-NY8	offline_s	2.66
@@ -154,13 +166,12 @@ ny-packed-wan-NY14	offline_s	4.09
 ny-packed-wan-NY14	online_s	38.95
 ny-packed-wan-NY14	total_s	43.04
 ny-packed-wan-NY14	total_comm_MB	109.01
-# Table 4 also uses the offline times below (DensePSI+ at N = 2^32 from
-# t4-packed-NX28-NY10).
+# Table 4 also uses the offline times below; its DensePSI+ row at N = 2^32 is
+# the Table 5 row t5-packed-lan-NX28-NY10.  The t4-packed rows are not printed.
 t2-dense-N24-NX20	offline_s	0.01
 t2-dense-N32-NX28	offline_s	6.13
 t6-packed-lan-N24-NX20	offline_s	0.30
 t6-packed-lan-N24-NX20	offline_comm_MB	0.10
-t4-packed-NX28-NY10	offline_s	6.51
 # t7-*: Section 7.5, SparsePSI at N = 2^64 on the shaped LAN and WAN,
 # without the response-flooding step (as Table 3).
 t7-sparse-lan-N64-NX26-NY10	offline_s	70.96
@@ -187,22 +198,22 @@ t7-sparse-wan-N64-NX28-NY10	total_noflood_s	398.10
 t7-sparse-wan-N64-NX28-NY10	offline_comm_MB	35.65
 t7-sparse-wan-N64-NX28-NY10	online_comm_MB	141.91
 t7-sparse-wan-N64-NX28-NY10	comm_MB	177.56
-# abl-*: Appendix F.1 selector ablation, one cold-start query (total_s).
-abl-dense-lan-N24-NX18-direct	total_s	1.31
-abl-dense-lan-N24-NX18-direct	comm_MB	44.46
-abl-dense-lan-N24-NX18-noreuse	total_s	0.62
-abl-dense-lan-N24-NX18-noreuse	comm_MB	7.48
-abl-dense-lan-N24-NX18-shared	total_s	0.64
-abl-dense-lan-N24-NX18-shared	comm_MB	7.48
-abl-dense-wan-N24-NX18-direct	total_s	9.14
-abl-dense-wan-N24-NX18-noreuse	total_s	2.43
-abl-dense-wan-N24-NX18-shared	total_s	2.38
-abl-dense-lan-N32-NX26-direct	total_s	87.60
-abl-dense-lan-N32-NX26-direct	comm_MB	673.98
-abl-dense-lan-N32-NX26-noreuse	total_s	46.04
-abl-dense-lan-N32-NX26-noreuse	comm_MB	12.07
-abl-dense-lan-N32-NX26-shared	total_s	44.51
-abl-dense-lan-N32-NX26-shared	comm_MB	12.07
+# abl-*: Appendix F.1 selector ablation, one cold-start query (total_s), zstd rerun at 7ce96ed.
+abl-dense-lan-N24-NX18-direct	total_s	1.73
+abl-dense-lan-N24-NX18-direct	comm_MB	28.74
+abl-dense-lan-N24-NX18-noreuse	total_s	0.74
+abl-dense-lan-N24-NX18-noreuse	comm_MB	4.91
+abl-dense-lan-N24-NX18-shared	total_s	0.62
+abl-dense-lan-N24-NX18-shared	comm_MB	4.90
+abl-dense-wan-N24-NX18-direct	total_s	6.92
+abl-dense-wan-N24-NX18-noreuse	total_s	2.10
+abl-dense-wan-N24-NX18-shared	total_s	1.98
+abl-dense-lan-N32-NX26-direct	total_s	103.86
+abl-dense-lan-N32-NX26-direct	comm_MB	434.87
+abl-dense-lan-N32-NX26-noreuse	total_s	59.12
+abl-dense-lan-N32-NX26-noreuse	comm_MB	7.88
+abl-dense-lan-N32-NX26-shared	total_s	58.17
+abl-dense-lan-N32-NX26-shared	comm_MB	7.87
 # isect-*: rebuttal measurements, no longer reported in the paper.
 # wide-*: Section 7.5 (rebuttal measurements).
 isect-packed-lan-NX26-I0	total_s	7.16
