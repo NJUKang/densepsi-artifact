@@ -33,9 +33,9 @@ needs a build with a different number of executions and is not in the matrix.
 
 ## Running
 
-All rows whose communication the paper reports use SEAL's zstd
-serialization compression; the DensePSI ablation and flooding rows, which
-report time only, use the build without it. Build both variants (the Docker
+All rows whose communication the paper reports, including the DensePSI
+ablation, use SEAL's zstd serialization compression; the flooding rows,
+which report time only, use the build without it. Build both variants (the Docker
 image already has both):
 
 ```sh
@@ -161,8 +161,8 @@ column is `total_comm_MB` (offline + online).
 - `ablation`: DensePSI at `N = 2^24, NX = 2^18` (LAN and WAN) and
   `N = 2^32, NX = 2^26` (LAN), `NY = 2^10`. The `direct` rows send one-hot
   selectors (`h = 1`), the `noreuse` rows set `PSI_NO_SELECTOR_REUSE=1`, and
-  the `shared` rows are the default. All use the `h = 4` chain and no SEAL
-  compression, so communication is larger than in Table 2. Compare `total_s`.
+  the `shared` rows are the default. All use the `h = 4` chain
+  `58,30,30,30,30,40` with zstd, so communication differs from Table 2. Compare `total_s`.
 - `intersection`: DensePSI+ at `N = 2^32, NX = 2^26`, LAN, with 0, 512 and
   1024 common items. The paper no longer reports these rows; they check that
   the cost does not depend on the intersection size.

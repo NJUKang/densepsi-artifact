@@ -100,15 +100,15 @@ t7-sparse-wan-N64-NX28-NY10	table7	sparse	wan	64	28	10	2	zstd	16384	default	2	-
 # ablation: Appendix F.1 selector ablation, DensePSI with direct one-hot selectors
 # (h = 1), constant-weight selectors without product reuse, and the default
 # shared products; all use the h = 4 chain and no SEAL compression.
-abl-dense-lan-N24-NX18-direct	ablation	dense	lan	24	18	10	1	none	8192	58,30,30,30,30,40	2	-
-abl-dense-lan-N24-NX18-noreuse	ablation	dense	lan	24	18	10	4	none	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
-abl-dense-lan-N24-NX18-shared	ablation	dense	lan	24	18	10	4	none	8192	58,30,30,30,30,40	2	-
-abl-dense-wan-N24-NX18-direct	ablation	dense	wan	24	18	10	1	none	8192	58,30,30,30,30,40	2	-
-abl-dense-wan-N24-NX18-noreuse	ablation	dense	wan	24	18	10	4	none	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
-abl-dense-wan-N24-NX18-shared	ablation	dense	wan	24	18	10	4	none	8192	58,30,30,30,30,40	2	-
-abl-dense-lan-N32-NX26-direct	ablation	dense	lan	32	26	10	1	none	8192	58,30,30,30,30,40	2	-
-abl-dense-lan-N32-NX26-noreuse	ablation	dense	lan	32	26	10	4	none	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
-abl-dense-lan-N32-NX26-shared	ablation	dense	lan	32	26	10	4	none	8192	58,30,30,30,30,40	2	-
+abl-dense-lan-N24-NX18-direct	ablation	dense	lan	24	18	10	1	zstd	8192	58,30,30,30,30,40	2	-
+abl-dense-lan-N24-NX18-noreuse	ablation	dense	lan	24	18	10	4	zstd	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
+abl-dense-lan-N24-NX18-shared	ablation	dense	lan	24	18	10	4	zstd	8192	58,30,30,30,30,40	2	-
+abl-dense-wan-N24-NX18-direct	ablation	dense	wan	24	18	10	1	zstd	8192	58,30,30,30,30,40	2	-
+abl-dense-wan-N24-NX18-noreuse	ablation	dense	wan	24	18	10	4	zstd	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
+abl-dense-wan-N24-NX18-shared	ablation	dense	wan	24	18	10	4	zstd	8192	58,30,30,30,30,40	2	-
+abl-dense-lan-N32-NX26-direct	ablation	dense	lan	32	26	10	1	zstd	8192	58,30,30,30,30,40	2	-
+abl-dense-lan-N32-NX26-noreuse	ablation	dense	lan	32	26	10	4	zstd	8192	58,30,30,30,30,40	2	PSI_NO_SELECTOR_REUSE=1
+abl-dense-lan-N32-NX26-shared	ablation	dense	lan	32	26	10	4	zstd	8192	58,30,30,30,30,40	2	-
 # intersection: not reported in the paper (a check that cost does not depend
 # on the intersection size), DensePSI+ with intersections of 0, 512 and 1024 items.
 isect-packed-lan-NX26-I0	intersection	packed	lan	32	26	10	2	zstd	8192	58,30,30,30,30,40	2	INTERSECTION=0
