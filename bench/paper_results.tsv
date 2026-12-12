@@ -188,22 +188,22 @@ t7-sparse-wan-N64-NX28-NY10	total_noflood_s	398.10
 t7-sparse-wan-N64-NX28-NY10	offline_comm_MB	35.65
 t7-sparse-wan-N64-NX28-NY10	online_comm_MB	141.91
 t7-sparse-wan-N64-NX28-NY10	comm_MB	177.56
-# abl-*: Appendix F.1 selector ablation, one cold-start query (total_s).
-abl-dense-lan-N24-NX18-direct	total_s	1.31
-abl-dense-lan-N24-NX18-direct	comm_MB	44.46
-abl-dense-lan-N24-NX18-noreuse	total_s	0.62
-abl-dense-lan-N24-NX18-noreuse	comm_MB	7.48
-abl-dense-lan-N24-NX18-shared	total_s	0.64
-abl-dense-lan-N24-NX18-shared	comm_MB	7.48
-abl-dense-wan-N24-NX18-direct	total_s	9.14
-abl-dense-wan-N24-NX18-noreuse	total_s	2.43
-abl-dense-wan-N24-NX18-shared	total_s	2.38
-abl-dense-lan-N32-NX26-direct	total_s	87.60
-abl-dense-lan-N32-NX26-direct	comm_MB	673.98
-abl-dense-lan-N32-NX26-noreuse	total_s	46.04
-abl-dense-lan-N32-NX26-noreuse	comm_MB	12.07
-abl-dense-lan-N32-NX26-shared	total_s	44.51
-abl-dense-lan-N32-NX26-shared	comm_MB	12.07
+# abl-*: Appendix F.1 selector ablation, one cold-start query (total_s), zstd rerun at 7ce96ed.
+abl-dense-lan-N24-NX18-direct	total_s	1.73
+abl-dense-lan-N24-NX18-direct	comm_MB	28.74
+abl-dense-lan-N24-NX18-noreuse	total_s	0.74
+abl-dense-lan-N24-NX18-noreuse	comm_MB	4.91
+abl-dense-lan-N24-NX18-shared	total_s	0.62
+abl-dense-lan-N24-NX18-shared	comm_MB	4.90
+abl-dense-wan-N24-NX18-direct	total_s	6.92
+abl-dense-wan-N24-NX18-noreuse	total_s	2.10
+abl-dense-wan-N24-NX18-shared	total_s	1.98
+abl-dense-lan-N32-NX26-direct	total_s	103.86
+abl-dense-lan-N32-NX26-direct	comm_MB	434.87
+abl-dense-lan-N32-NX26-noreuse	total_s	59.12
+abl-dense-lan-N32-NX26-noreuse	comm_MB	7.88
+abl-dense-lan-N32-NX26-shared	total_s	58.17
+abl-dense-lan-N32-NX26-shared	comm_MB	7.87
 # isect-*: rebuttal measurements, no longer reported in the paper.
 # wide-*: Section 7.5 (rebuttal measurements).
 isect-packed-lan-NX26-I0	total_s	7.16
