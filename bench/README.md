@@ -12,7 +12,7 @@ intersection.
 | Table 2 | `table2` | DensePSI | `NX = 2^16..2^20` at `N = 2^24`, `NX = 2^24..2^28` at `N = 2^32` | 0.6–42 s online |
 | Table 3 | `table3` | SparsePSI | `NX = 2^18..2^28`, `N = 2^48, 2^64`, `NY = 2^10, 2^12` | 1.6–400 s ([see note](#table-3-and-oblivious-alignment)) |
 | Table 4 | `table4` | DensePSI, DensePSI+ | `NX = 2^24, 2^28`, `NY = 2^10, 2^12` | 3–40 s online |
-| Table 5 | `table5` | DensePSI+ | `NX = 2^26..2^30`, LAN and WAN | 6–30 s |
+| Table 5 | `table5` | DensePSI+ | `NX = 2^26..2^30`, LAN and WAN | 7–47 s |
 | Table 6 | `table6` | DensePSI+ | `N = 2^24, 2^32`, LAN and WAN | 0.3–8.4 s online |
 | Figure 5 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
 | Table 7 | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26, 2^28`, LAN and WAN | 7–42 s ([see note](#client-set-size-rows)) |
@@ -94,7 +94,8 @@ python3 scripts/summarize.py results/<client-dir> results/<server-dir>
 ## Parameters
 
 DensePSI uses `D = b = 8192`, `k = 2`, `h = 4`. DensePSI+ uses `D = b = 8192`,
-`k = 2`, `h = 2` with the 218-bit chain `58,30,30,30,30,40`: with `h = 4`, the
+`h = 2`, and `k = 2`, except that the Table 5 rows at `NY = 2^12` use `k = 4`.
+Its chain is the 218-bit `58,30,30,30,30,40`: with `h = 4`, the
 multiplication by the server's random mask plaintext leaves only 0–13 bits of
 noise budget (one decryption failure in about 70 runs), while `h = 2` needs one
 level less and leaves about 43 bits. The `NY = 2^14` rows use `D = 32768`,
@@ -151,8 +152,10 @@ items, no response flooding, three runs each). At `NX = 2^26`:
 | `2^14` | `D = b = 32768`, `k = 4` (load 0.5), chain `60,50,50,45,45,50,50,60` | 38.96 s (5.02 + 33.94) | 24.23 s | 114.33 MB |
 
 The `k` column of `experiments.tsv` sets the number of Cuckoo hash functions
-per row, and `bench.sh` derives the address and position bit lengths from it
-(`15` and `19` bits for the `NY = 2^14` rows). `paper_results.tsv` holds these
+per row, and `bench.sh` derives the address and position bit lengths (`-a` and
+`-o`) from it: `15` and `19` bits for the `NY = 2^14` rows, and `13` and `21`
+bits for the Table 5 rows at `NY = 2^12`, which also use `k = 4`.
+`paper_results.tsv` holds these
 values, so `compare.py` checks them like the table rows; the communication
 column is `total_comm_MB` (offline + online).
 
