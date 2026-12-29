@@ -11,11 +11,11 @@ intersection.
 | --- | --- | --- | --- | --- |
 | Table 2 | `table2` | DensePSI | `NX = 2^16..2^20` at `N = 2^24`, `NX = 2^24..2^28` at `N = 2^32` | 0.6–42 s online |
 | Table 3 | `table3` | SparsePSI | `NX = 2^18..2^28`, `N = 2^48, 2^64`, `NY = 2^10, 2^12` | 1.6–400 s ([see note](#table-3-and-oblivious-alignment)) |
-| Table 4 | `table4` | DensePSI, DensePSI+ | `NX = 2^24, 2^28`, `NY = 2^10, 2^12` | 3–40 s online |
+| Table 4 | `table4` | DensePSI, DensePSI+ | `NX = 2^24, 2^28`; `NY = 2^10, 2^12` for DensePSI, `NY = 2^10` for DensePSI+ | 5–43 s online |
 | Table 5 | `table5` | DensePSI+ | `NX = 2^26..2^30`, LAN and WAN | 7–47 s |
 | Table 6 | `table6` | DensePSI+ | `N = 2^24, 2^32`, LAN and WAN | 0.3–8.4 s online |
 | Figure 5 | `fig4` | DensePSI | `h = 2..8` at `N = 2^28, 2^30, 2^32` | not reported |
-| Table 7 | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26, 2^28`, LAN and WAN | 7–42 s ([see note](#client-set-size-rows)) |
+| Table 7 | `ny` | DensePSI+ | `NY = 2^8, 2^14` at `N = 2^32`, `NX = 2^26, 2^28`, LAN and WAN | 7–49 s ([see note](#client-set-size-rows)) |
 | Section 7.5 | `table7` | SparsePSI | `NX = 2^26, 2^28` at `N = 2^64`, LAN and WAN | 92–405 s |
 | Appendix F.1 | `ablation` | DensePSI | direct one-hot, constant weight without reuse, with reuse | 0.6–87 s |
 | not in the paper | `intersection` | DensePSI+ | intersection of 0, 512, 1024 items | 7 s |
@@ -142,21 +142,19 @@ universe size still has no systematic effect (`N = 2^48` versus `2^64`).
 
 ## Client set size rows
 
-The `ny` rows are the DensePSI+ rows of Table 7, measured during the rebuttal
-at `N = 2^32` with a small and a large client set (32 threads, 103 common
+The `ny` rows are the DensePSI+ rows of Table 7, measured at `N = 2^32` with a small and a large client set (32 threads, 103 common
 items, no response flooding, three runs each). At `NX = 2^26`:
 
 | `NY` | Parameters | WAN total (offline + online) | LAN total | Communication |
 | --- | --- | --- | --- | --- |
-| `2^8` | `D = b = 8192`, `k = 2`, chain `58,30,30,30,30,40` | 13.68 s (3.77 + 9.90) | 7.07 s | 24.73 MB |
-| `2^14` | `D = b = 32768`, `k = 4` (load 0.5), chain `60,50,50,45,45,50,50,60` | 38.96 s (5.02 + 33.94) | 24.23 s | 114.33 MB |
+| `2^8` | `D = b = 8192`, `k = 2`, chain `58,30,30,30,30,40` | 12.20 s (2.66 + 9.54) | 7.31 s | 27.04 MB |
+| `2^14` | `D = b = 32768`, `k = 4` (load 0.5), chain `60,50,50,45,45,50,50,60` | 43.04 s (4.09 + 38.95) | 24.58 s | 109.01 MB |
 
 The `k` column of `experiments.tsv` sets the number of Cuckoo hash functions
 per row, and `bench.sh` derives the address and position bit lengths (`-a` and
 `-o`) from it: `15` and `19` bits for the `NY = 2^14` rows, and `13` and `21`
 bits for the Table 5 rows at `NY = 2^12`, which also use `k = 4`.
-`paper_results.tsv` holds these
-values, so `compare.py` checks them like the table rows; the communication
+`paper_results.tsv` holds these values, so `compare.py` checks them like the table rows; the communication
 column is `total_comm_MB` (offline + online).
 
 ## Rows for Sections 7.1 and 7.5 and Appendix F.1
