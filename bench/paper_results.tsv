@@ -9,7 +9,9 @@
 # values come from 022f6f2.  See the abl-* section for the zstd reruns.
 # Every DensePSI+ and SparsePSI row (t3, t4-packed, t5, t6, t7,
 # ny, wide) uses the zstd build and comes from the run at b1b009b
-# (2026-12-11); DensePSI+ rows at D = 8192 use h = 2.  The t4-dense rows are
+# (2026-12-11); DensePSI+ rows at D = 8192 use h = 2.  The t5-packed rows at
+# NY = 2^12 are the exception: they use k = 4 and come from a later run at
+# 106b035 with only k changed.  The t4-dense rows are
 # not printed in the paper (Table 4 uses the t2 DensePSI rows) and keep their
 # earlier values; isect rows are no longer reported.
 # Table 4's DensePSI+ communication columns (HE, MPC, Total) are identical
@@ -58,10 +60,6 @@ t4-packed-NX24-NY10	mpc_MB	15.19
 t4-packed-NX24-NY10	online_comm_MB	26.95
 t4-dense-NX24-NY12	online_s	41.93
 t4-dense-NX24-NY12	comm_MB	7.87
-t4-packed-NX24-NY12	online_s	4.52
-t4-packed-NX24-NY12	he_MB	11.75
-t4-packed-NX24-NY12	mpc_MB	15.19
-t4-packed-NX24-NY12	online_comm_MB	26.94
 t4-dense-NX28-NY10	online_s	42.90
 t4-dense-NX28-NY10	comm_MB	7.87
 t4-packed-NX28-NY10	online_s	4.68
@@ -70,10 +68,6 @@ t4-packed-NX28-NY10	mpc_MB	15.19
 t4-packed-NX28-NY10	online_comm_MB	26.94
 t4-dense-NX28-NY12	online_s	41.90
 t4-dense-NX28-NY12	comm_MB	7.87
-t4-packed-NX28-NY12	online_s	4.68
-t4-packed-NX28-NY12	he_MB	11.75
-t4-packed-NX28-NY12	mpc_MB	15.19
-t4-packed-NX28-NY12	online_comm_MB	26.94
 t5-packed-wan-NX26-NY10	offline_comm_MB	0.10
 t5-packed-wan-NX26-NY10	online_comm_MB	26.94
 t5-packed-wan-NX26-NY10	offline_s	2.66
@@ -85,15 +79,15 @@ t5-packed-lan-NX26-NY10	offline_s	2.45
 t5-packed-lan-NX26-NY10	online_s	4.81
 t5-packed-lan-NX26-NY10	total_s	7.26
 t5-packed-wan-NX26-NY12	offline_comm_MB	0.10
-t5-packed-wan-NX26-NY12	online_comm_MB	26.94
-t5-packed-wan-NX26-NY12	offline_s	2.69
-t5-packed-wan-NX26-NY12	online_s	9.65
-t5-packed-wan-NX26-NY12	total_s	12.34
+t5-packed-wan-NX26-NY12	online_comm_MB	28.63
+t5-packed-wan-NX26-NY12	offline_s	4.05
+t5-packed-wan-NX26-NY12	online_s	14.04
+t5-packed-wan-NX26-NY12	total_s	18.08
 t5-packed-lan-NX26-NY12	offline_comm_MB	0.10
-t5-packed-lan-NX26-NY12	online_comm_MB	26.94
-t5-packed-lan-NX26-NY12	offline_s	2.52
-t5-packed-lan-NX26-NY12	online_s	4.76
-t5-packed-lan-NX26-NY12	total_s	7.29
+t5-packed-lan-NX26-NY12	online_comm_MB	28.63
+t5-packed-lan-NX26-NY12	offline_s	3.93
+t5-packed-lan-NX26-NY12	online_s	8.51
+t5-packed-lan-NX26-NY12	total_s	12.44
 t5-packed-wan-NX28-NY10	offline_comm_MB	0.10
 t5-packed-wan-NX28-NY10	online_comm_MB	26.95
 t5-packed-wan-NX28-NY10	offline_s	6.55
@@ -105,15 +99,15 @@ t5-packed-lan-NX28-NY10	offline_s	6.47
 t5-packed-lan-NX28-NY10	online_s	4.61
 t5-packed-lan-NX28-NY10	total_s	11.08
 t5-packed-wan-NX28-NY12	offline_comm_MB	0.10
-t5-packed-wan-NX28-NY12	online_comm_MB	26.94
-t5-packed-wan-NX28-NY12	offline_s	6.61
-t5-packed-wan-NX28-NY12	online_s	9.95
-t5-packed-wan-NX28-NY12	total_s	16.56
+t5-packed-wan-NX28-NY12	online_comm_MB	28.63
+t5-packed-wan-NX28-NY12	offline_s	9.89
+t5-packed-wan-NX28-NY12	online_s	13.99
+t5-packed-wan-NX28-NY12	total_s	23.88
 t5-packed-lan-NX28-NY12	offline_comm_MB	0.10
-t5-packed-lan-NX28-NY12	online_comm_MB	26.94
-t5-packed-lan-NX28-NY12	offline_s	6.41
-t5-packed-lan-NX28-NY12	online_s	4.71
-t5-packed-lan-NX28-NY12	total_s	11.12
+t5-packed-lan-NX28-NY12	online_comm_MB	28.63
+t5-packed-lan-NX28-NY12	offline_s	9.41
+t5-packed-lan-NX28-NY12	online_s	8.44
+t5-packed-lan-NX28-NY12	total_s	17.85
 t5-packed-wan-NX30-NY10	offline_comm_MB	0.10
 t5-packed-wan-NX30-NY10	online_comm_MB	26.94
 t5-packed-wan-NX30-NY10	offline_s	22.50
@@ -125,15 +119,15 @@ t5-packed-lan-NX30-NY10	offline_s	23.03
 t5-packed-lan-NX30-NY10	online_s	4.75
 t5-packed-lan-NX30-NY10	total_s	27.78
 t5-packed-wan-NX30-NY12	offline_comm_MB	0.10
-t5-packed-wan-NX30-NY12	online_comm_MB	26.95
-t5-packed-wan-NX30-NY12	offline_s	22.91
-t5-packed-wan-NX30-NY12	online_s	9.61
-t5-packed-wan-NX30-NY12	total_s	32.51
+t5-packed-wan-NX30-NY12	online_comm_MB	28.64
+t5-packed-wan-NX30-NY12	offline_s	33.53
+t5-packed-wan-NX30-NY12	online_s	13.94
+t5-packed-wan-NX30-NY12	total_s	47.47
 t5-packed-lan-NX30-NY12	offline_comm_MB	0.10
-t5-packed-lan-NX30-NY12	online_comm_MB	26.95
-t5-packed-lan-NX30-NY12	offline_s	22.71
-t5-packed-lan-NX30-NY12	online_s	4.52
-t5-packed-lan-NX30-NY12	total_s	27.23
+t5-packed-lan-NX30-NY12	online_comm_MB	28.64
+t5-packed-lan-NX30-NY12	offline_s	31.83
+t5-packed-lan-NX30-NY12	online_s	8.92
+t5-packed-lan-NX30-NY12	total_s	40.75
 t6-packed-lan-N24-NX20	online_s	0.33
 t6-packed-lan-N24-NX20	online_comm_MB	19.75
 t6-packed-lan-N24-NX20	lookup_ms	317.53

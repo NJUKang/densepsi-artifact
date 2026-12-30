@@ -92,7 +92,7 @@ SparsePSI.
 | `-w 1` | One-hot selectors without ciphertext products. |
 | `PSI_NO_SELECTOR_REUSE=1` | Recover every selector with its own product tree instead of sharing products. |
 | `PSI_COEFF_MODULUS=b1,b2,...` | Set the coefficient-modulus prime sizes (`--coeff-modulus` takes precedence). |
-| `-i BITS` | Identifier universe `N = 2^BITS` (default 32); `-o` must be `BITS + 1 - a` (for example `-a 13 -o 20` with `-i 32`). |
+| `-i BITS` | Identifier universe `N = 2^BITS` (default 32); `-o` must be `BITS + log2(k) - a`, where `k` is the number of hash functions set by `-h` (for example, with `-i 32 -a 13`, `-o 20` for `-h 2` and `-o 21` for `-h 4`). |
 
 `python3 scripts/check_extensions.py --build-dir build` checks these features
 and the oblivious-alignment components on loopback.

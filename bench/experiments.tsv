@@ -14,7 +14,8 @@
 # (SEAL zstd serialization for all three protocols); none only for the
 # DensePSI ablation and flooding rows, which report time only.
 # poly_degree: D; DensePSI/DensePSI+ use b = D bins.
-# k: number of Cuckoo hash functions (2 except where noted).
+# k: number of Cuckoo hash functions. 2, except 4 for the Table 5 rows at
+# NY = 2^12 and the ny rows at NY = 2^14.
 # coeff_modulus: comma-separated prime bit sizes, or default for the chain the
 # binary selects from h.
 # fig4 rows reproduce Appendix F.1 (Figure 5): NX = 2^20, NY = 2^10. For h <= 4
@@ -40,23 +41,21 @@ t3-sparse-N64-NX28-NY10	table3	sparse	lan	64	28	10	2	zstd	16384	default	2
 t4-dense-NX24-NY10	table4	dense	lan	32	24	10	4	zstd	8192	default	2
 t4-packed-NX24-NY10	table4	packed	lan	32	24	10	2	zstd	8192	58,30,30,30,30,40	2
 t4-dense-NX24-NY12	table4	dense	lan	32	24	12	4	zstd	8192	default	2
-t4-packed-NX24-NY12	table4	packed	lan	32	24	12	2	zstd	8192	58,30,30,30,30,40	2
 t4-dense-NX28-NY10	table4	dense	lan	32	28	10	4	zstd	8192	default	2
 t4-packed-NX28-NY10	table4	packed	lan	32	28	10	2	zstd	8192	58,30,30,30,30,40	2
 t4-dense-NX28-NY12	table4	dense	lan	32	28	12	4	zstd	8192	default	2
-t4-packed-NX28-NY12	table4	packed	lan	32	28	12	2	zstd	8192	58,30,30,30,30,40	2
 t5-packed-lan-NX26-NY10	table5	packed	lan	32	26	10	2	zstd	8192	58,30,30,30,30,40	2
-t5-packed-lan-NX26-NY12	table5	packed	lan	32	26	12	2	zstd	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX26-NY12	table5	packed	lan	32	26	12	2	zstd	8192	58,30,30,30,30,40	4
 t5-packed-lan-NX28-NY10	table5	packed	lan	32	28	10	2	zstd	8192	58,30,30,30,30,40	2
-t5-packed-lan-NX28-NY12	table5	packed	lan	32	28	12	2	zstd	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX28-NY12	table5	packed	lan	32	28	12	2	zstd	8192	58,30,30,30,30,40	4
 t5-packed-lan-NX30-NY10	table5	packed	lan	32	30	10	2	zstd	8192	58,30,30,30,30,40	2
-t5-packed-lan-NX30-NY12	table5	packed	lan	32	30	12	2	zstd	8192	58,30,30,30,30,40	2
+t5-packed-lan-NX30-NY12	table5	packed	lan	32	30	12	2	zstd	8192	58,30,30,30,30,40	4
 t5-packed-wan-NX26-NY10	table5	packed	wan	32	26	10	2	zstd	8192	58,30,30,30,30,40	2
-t5-packed-wan-NX26-NY12	table5	packed	wan	32	26	12	2	zstd	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX26-NY12	table5	packed	wan	32	26	12	2	zstd	8192	58,30,30,30,30,40	4
 t5-packed-wan-NX28-NY10	table5	packed	wan	32	28	10	2	zstd	8192	58,30,30,30,30,40	2
-t5-packed-wan-NX28-NY12	table5	packed	wan	32	28	12	2	zstd	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX28-NY12	table5	packed	wan	32	28	12	2	zstd	8192	58,30,30,30,30,40	4
 t5-packed-wan-NX30-NY10	table5	packed	wan	32	30	10	2	zstd	8192	58,30,30,30,30,40	2
-t5-packed-wan-NX30-NY12	table5	packed	wan	32	30	12	2	zstd	8192	58,30,30,30,30,40	2
+t5-packed-wan-NX30-NY12	table5	packed	wan	32	30	12	2	zstd	8192	58,30,30,30,30,40	4
 t6-packed-lan-N24-NX20	table6	packed	lan	24	20	10	2	zstd	8192	58,30,30,30,30,40	2
 t6-packed-lan-N32-NX28	table6	packed	lan	32	28	10	2	zstd	8192	58,30,30,30,30,40	2
 t6-packed-wan-N24-NX20	table6	packed	wan	24	20	10	2	zstd	8192	58,30,30,30,30,40	2
